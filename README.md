@@ -4,14 +4,14 @@ Team O(0) Enjoyers - CS253/MA253, 3
 
 ## Team and roles
 
-| Team member      | Role                                                        |
-| ---------------- | ----------------------------------------------------------- |
-| Veer Manawat     | Team lead; coordinates project planning and integration     |
-| Kedar Hadnurkar  | Topological ordering and incremental Pearce-Kelly algorithm |
-| Darshik Ladhe    | Critical-path analysis and scheduling                       |
-| Harshil Yadav    | Graph traversal and cycle detection                         |
-| Atharva Kulkarni | Testing, adversarial cases, and benchmarking                |
-| Abhishek Hadke   | Application interface and project documentation             |
+| Team member      | Role                         |
+| ---------------- | ---------------------------- |
+| Veer Manawat     | Team lead; Structure A owner |
+| Kedar Hadnurkar  | Structure B owner            |
+| Darshik Ladhe    | Architect                    |
+| Harshil Yadav    | Oracle owner                 |
+| Atharva Kulkarni | Adversary                    |
+| Abhishek Hadke   | Analyst                      |
 
 ## Summary
 

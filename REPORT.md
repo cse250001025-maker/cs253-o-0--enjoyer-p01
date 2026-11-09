@@ -37,10 +37,7 @@ Here, `c1` accounts primarily for vertex initialization and queue/stack operatio
 
 ### Critical-path analysis
 
-Given a topological order, a dynamic-programming pass computes earliest start
-and finish times by relaxing each edge once. This takes linear time. If an
-implementation additionally uses a priority queue or max-heap to select or
-report critical nodes, the heap work adds `O(V * log(V))`:
+Given a topological order, a dynamic-programming pass computes earliest start and finish times by relaxing each edge once. This takes linear time. If an implementation additionally uses a priority queue or max-heap to select or report critical nodes, the heap work adds `O(V * log(V))`:
 
 ```text
 T_critical(V, E) = c3 * V + c4 * E + c5 * V * log(V)
@@ -91,8 +88,7 @@ The first two terms model the bounded graph search. The last models an implement
 
 ### Incremental critical-path update
 
-After a dependency change, critical-path values may need to be propagated
-through affected tasks. A localized update is modeled as:
+After a dependency change, critical-path values may need to be propagated through affected tasks. A localized update is modeled as:
 
 ```text
 T_critical_inc(delta_V) = c10 * delta_V
@@ -111,18 +107,11 @@ For an insertion that respects the order, replace `T_inc_update` with `c6`.
 
 ### Deletions
 
-Pearce-Kelly is an insertion-oriented topological-order maintenance method.
-Deleting an existing edge does not invalidate a previously valid topological
-order, so the order can be retained without recomputation. The edge removal
-itself is constant time when the graph representation supports constant-time
-removal; otherwise, its cost depends on the adjacency-list lookup.
+Pearce-Kelly is an insertion-oriented topological-order maintenance method. Deleting an existing edge does not invalidate a previously valid topological order, so the order can be retained without recomputation. The edge removal itself is constant time when the graph representation supports constant-time removal; otherwise, its cost depends on the adjacency-list lookup.
 
-Critical-path values may still change after a deletion and must be updated for
-affected downstream tasks. The insertion bounds above should not be presented
-as a deletion bound for critical-path maintenance.
+Critical-path values may still change after a deletion and must be updated for affected downstream tasks. The insertion bounds above should not be presented as a deletion bound for critical-path maintenance.
 
-For a batch with insertions and deletions, sum the applicable per-update
-costs. For `K` similarly sized, order-violating insertions, for example:
+For a batch with insertions and deletions, sum the applicable per-update costs. For `K` similarly sized, order-violating insertions, for example:
 
 ```text
 sum over i = 1..K of:
@@ -131,8 +120,7 @@ sum over i = 1..K of:
 
 ## 4. Crossover prediction
 
-The crossover is determined by comparing per-update work, including
-critical-path maintenance:
+The crossover is determined by comparing per-update work, including critical-path maintenance:
 
 ```text
 T_static_update = T_topo(V, E) + T_critical(V, E)
@@ -141,9 +129,7 @@ T_incremental_update =
     T_inc_update(delta_V, delta_E) + T_critical_inc(delta_V)
 ```
 
-Ignoring constant factors and the optional heap term, incremental maintenance
-is expected to be faster when the affected subgraph is small compared with the
-whole graph:
+Ignoring constant factors and the optional heap term, incremental maintenance is expected to be faster when the affected subgraph is small compared with the whole graph:
 
 ```text
 delta_V + delta_E << V + E
@@ -155,8 +141,7 @@ Its rough speedup is:
 (V + E) / (delta_V + delta_E)
 ```
 
-This estimate is subject to search/reordering overhead and the cost of
-critical-path propagation.
+This estimate is subject to search/reordering overhead and the cost of critical-path propagation.
 
 ```text
 Execution time

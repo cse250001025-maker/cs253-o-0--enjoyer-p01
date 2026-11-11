@@ -1,9 +1,6 @@
-# INTERFACE.md: Common interface and invariants
+# Common interface and invariants
 
-Project 01: Build ordering and Critical Paths. Team O(0) Enjoyers.
-Status: draft for tag `c1`. Owner: Darshik Ladhe (Architect).
-
----
+zProject 01: Build ordering and Critical Paths. Team O(0) Enjoyers.
 
 ## 1. Conventions
 

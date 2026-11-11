@@ -1,72 +1,164 @@
-# Common Interface and Invariants
+# INTERFACE.md: Common interface and invariants
 
-Document defines the shared, language-neutral contract for the build ordering and critical-path components. Implementations may choose their own internal representations, but must preserve these behaviors.
+Project 01: Build ordering and Critical Paths. Team O(0) Enjoyers.
+Status: draft for tag `c1`. Owner: Darshik Ladhe (Architect).
 
-## Data model
+---
 
-- **Task ID:** A unique, stable, totally ordered identifier.
-- **Task:** A task ID and a nonnegative duration.
-- **Dependency:** A directed edge `u -> v`, meaning task `u` must finish before
-  task `v` starts.
-- **Graph:** A set of tasks and dependencies. Dependencies do not carry
-  durations; durations belong to tasks.
-- **Order state:** A graph together with a permutation of all task IDs and a
-  position lookup for that permutation.
+## 1. Conventions
 
-An empty graph is correct. A graph used for scheduling must be acyclic.
+| Item                 | Decision                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language / standard  | C++17                                                                                                                                                                                              |
+| Namespace            | `bo`                                                                                                                                                                                               |
+| Headers              | `include/` (shared by every module)                                                                                                                                                                |
+| Vertex id (`NodeId`) | `int32_t`, dense, `0 .. V-1`, assigned in the order tasks are added                                                                                                                                |
+| Duration (`Weight`)  | `int64_t`, nonnegative (zero okay)                                                                                                                                                                 |
+| External names       | The application layer (`app/`) maps any external task names to dense ids. Structures only ever see dense ids.                                                                                      |
+| Library containers   | `std::vector` and `std::string` may be used as plain storage. No library heap, priority queue, ordered set or graph library may stand in for a structure under study (heap: our own `BinaryHeap`). |
 
-## Operations
+## 2. Data model
 
-The following signatures are illustrative pseudocode, not a language-specific
-ABI.
+A build is a directed acyclic graph (DAG) with a duration on every vertex.
 
-```text
-add_task(graph, task_id, duration)
-    -> Added | DuplicateTaskId | InvalidDuration
+- An edge `u -> v` means task `u` must finish before task `v` starts.
+- Self-loops and duplicate edges are never allowed.
+- The graph is acyclic after every accepted operation. An operation that would create a cycle is rejected and changes nothing.
 
-add_dependency(graph, prerequisite_id, dependent_id)
-    -> Added | AlreadyPresent | UnknownTask | SelfDependency | WouldCreateCycle(cycle_witness)
-
-topological_order(graph)
-    -> Acyclic(order) | Cyclic(cycle_witness)
-
-critical_path(graph, valid_order)
-    -> CriticalPathResult
-
-insert_dependency(order_state, prerequisite_id, dependent_id)
-    -> Added | AlreadyPresent | UnknownTask | WouldCreateCycle(cycle_witness)
-```
-
-`topological_order` returns every task exactly once. When more than one task is available to be emitted, choose the smallest task ID first, making the result deterministic.
-
-`critical_path` returns:
+Critical-path definitions (vertex-weighted longest path):
 
 ```text
-CriticalPathResult {
-    project_duration,
-    earliest_start[task_id],
-    earliest_finish[task_id],
-    critical_tasks,
-    representative_critical_path
-}
+ef(v)            = w(v) + max(0, max over predecessors p of ef(p))     (earliest finish)
+critical_length  = max over all v of ef(v)                             (0 for an empty graph)
+critical path    = a path v1 -> ... -> vk with ef(v1) = w(v1),
+                   ef(v(i+1)) = ef(v(i)) + w(v(i+1)),  ef(vk) = critical_length
 ```
 
-The earliest start of a task with no prerequisites is zero. Otherwise it is the maximum earliest finish among its prerequisites. Earliest finish is earliest start plus task duration. Project duration is the maximum earliest finish (zero for an empty graph). `critical_tasks` contains every task that belongs to at least one longest-duration path. If multiple representative paths are possible, return the lexicographically smallest task-ID sequence. A supplied order must be a valid topological order of the same graph; otherwise the operation reports invalid input rather than returning a result.
-`insert_dependency` maintains a valid topological order incrementally using the Pearce-Kelly approach. A successful insertion may reorder tasks but must not recompute the entire order from scratch. If the edge already exists, return `AlreadyPresent` without changing state. If the edge would create a cycle, return a witness and leave both the graph and order unchanged. 
-`add_dependency` applies the same validation and atomicity rules to a graph without a maintained order.
+Several critical paths and several valid topological orders can exist. See section 6 for how that is handled.
 
-## Invariant 
+## 3. Operation semantics
 
-1. Every task ID in a graph is unique and every task duration is nonnegative.
-2. Every dependency endpoint refers to a task in that graph; self-dependencies are invalid.
-3. The maintained order contains every task exactly once.
-4. For each dependency `u -> v`, `position[u] < position[v]`.
-5. Every successful dependency insertion preserves invariants 1–4.
-6. A rejected insertion leaves the graph and maintained order unchanged.
-7. Duplicate task IDs are rejected; repeated dependency insertion is idempotent.
-8. Results are deterministic for the same graph and, for incremental updates, the same insertion sequence.
-9. Critical-path calculations use task durations and dependency constraints; zero-duration tasks are valid.
+The oracle (`oracle/`) implements the same `BuildGraph` interface, so the differential test can drive A, B and the oracle with the same operation sequence. The oracle must not include any code from `src/`.
 
-## Error and cycle reporting
+Checks are made in the order listed. The first failing check decides the status, and a non-`Ok` status leaves the structure observably unchanged (counters may still increase).
 
-An operation must distinguish invalid input, unknown IDs, duplicate entries, and cycle detection in its result. A cycle witness is a sequence of task IDs that follows directed edges and closes back on its first task. Failure must not be represented as a successful empty order or a default critical-path result. 
+| Operation           | Checks in order                                                                                                                 | Effect on success                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `add_task(w)`       | `w < 0` returns -1                                                                                                              | New vertex with id `V`, no edges, `ef = w`                                 |
+| `add_edge(u,v)`     | 1. `u` or `v` not in `[0,V)`: `Invalid`. 2. `u == v`: `Cycle`. 3. edge exists: `Duplicate`. 4. `v` already reaches `u`: `Cycle` | Edge stored, order and critical path updated                               |
+| `remove_edge(u,v)`  | `u` or `v` out of range, or edge absent: `Invalid`                                                                              | Edge removed, critical path updated; a valid topological order stays valid |
+| `set_duration(v,w)` | `v` out of range or `w < 0`: `Invalid`                                                                                          | Weight changed, critical path updated                                      |
+
+Precedence matters. For example `add_edge(3,3)` is `Cycle`, not `Duplicate` or `Invalid`, so A, B and the oracle must agree on it.
+
+Structure A rolls back a rejected insertion after its Kahn run detects a cycle. Structure B tests for a cycle before mutating anything.
+
+## 4. Query semantics
+
+- All queries reflect the state after the most recent accepted update.
+- `topo_order()` returns a permutation of `0..V-1`.
+- `critical_path()` returns an empty vector for an empty graph.
+- `top_k_critical(k)` returns `min(k, V)` vertices sorted by `ef` descending; ties may be in any order, so the test compares the multiset of `ef` values, not the ids.
+
+## 5. Determinism and what tests compare
+
+Because several answers can be correct, the differential test never compares orders or paths literally.
+
+| Quantity                         | Comparison against the oracle                    |
+| -------------------------------- | ------------------------------------------------ |
+| Status of every update           | Exact equality                                   |
+| `num_tasks`, `num_edges`         | Exact equality                                   |
+| `earliest_finish(v)` for every v | Exact equality (value is unique)                 |
+| `critical_length()`              | Exact equality                                   |
+| `topo_order()`                   | Validity check (invariants T1, T2), not equality |
+| `critical_path()`                | Validity check (invariants C3, C4), not equality |
+| `top_k_critical(k)`              | Equal multiset of `ef` values                    |
+
+Determinism: given the same operation sequence, a structure produces the same outputs on every run (no unseeded randomness, no dependence on pointer values or hash order).
+
+## 6. Counters (used by `bench/`)
+
+Counters are cumulative; the benchmark harness records the difference around each operation.
+
+| Counter               | Meaning                                                                                        | Model symbol                          |
+| --------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `vertices_visited`    | vertices dequeued or visited by a topological search, cycle check or critical-path propagation | `delta_V`                             |
+| `edges_scanned`       | adjacency entries examined by those same steps                                                 | `delta_E`                             |
+| `vertices_reordered`  | vertices whose topological position changed (A: V per recomputation)                           | affected set of Structure B           |
+| `cp_vertices_updated` | vertices whose `ef` was recomputed                                                             | `delta_V` of the critical-path update |
+| `heap_ops`            | pushes, pops and key updates on `BinaryHeap`                                                   | heap terms in the model               |
+
+## 7. Structural invariants
+
+Each invariant has an id, so reports, bug logs and checkers can refer to it. `check_invariants` in each structure and the validators in `tests/` test all of them.
+
+### Graph (checked for every structure)
+
+| Id  | Invariant                                                               |
+| --- | ----------------------------------------------------------------------- |
+| G1  | For every vertex `v`, `u` is in `out(v)` exactly when `v` is in `in(u)` |
+| G2  | No self-loops and no duplicate edges                                    |
+| G3  | `sum d_out = sum d_in = E` and equals `num_edges()`                     |
+| G4  | Every weight is nonnegative                                             |
+| G5  | The graph is acyclic                                                    |
+
+### Topological order
+
+| Id  | Invariant                                                                                                   | Applies to |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------- |
+| T1  | `topo_order()` is a permutation of `0..V-1`                                                                 | A, B       |
+| T2  | For every edge `u -> v`, `u` appears before `v`                                                             | A, B       |
+| T3  | `pos` and `order` are inverse bijections: `order[pos[v]] = v`                                               | B          |
+| T4  | After every accepted update, T2 holds for the maintained `pos`; after a rejected update, `pos` is unchanged | B          |
+| T5  | A rejected insertion leaves graph and order exactly as before                                               | A, B       |
+
+### Critical path
+
+| Id  | Invariant                                                                                                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | For every `v`: `ef(v) = w(v) + max(0, max over in-neighbours of ef)`                                                                                        |
+| C2  | `critical_length() = max over v of ef(v)`, and 0 for an empty graph                                                                                         |
+| C3  | The path returned by `critical_path()` follows existing edges, starts at a vertex with no tighter predecessor and satisfies `ef(next) = ef(prev) + w(next)` |
+| C4  | The sum of the weights on the returned path equals `critical_length()`                                                                                      |
+
+### Heap (Analyst)
+
+| Id  | Invariant                                                                                |
+| --- | ---------------------------------------------------------------------------------------- |
+| H1  | Heap order: every node's key is not smaller (max-heap) than its children's               |
+| H2  | Index map: `index_of[id]` points at the heap slot holding `id`, for every id in the heap |
+| H3  | `size()` equals the number of pushes minus pops and removals                             |
+
+## 8. Ownership of shared components
+
+| Component                                               | File(s)                                             | Owner    | Used by                        |
+| ------------------------------------------------------- | --------------------------------------------------- | -------- | ------------------------------ |
+| Types, `DiGraph`, `BuildGraph`                          | `include/types.hpp`, `graph.hpp`, `build_graph.hpp` | Darshik  | everyone                       |
+| Structure A                                             | `src/structA/`                                      | Veer     | app, tests, bench              |
+| Structure B                                             | `src/structB/`                                      | Kedar    | app, tests, bench              |
+| `BinaryHeap` (indexed max-heap and plain heap, our own) | `include/binary_heap.hpp`                           | Atharva  | critical path, B, bench        |
+| Critical-path engine (full and incremental)             | `include/critical_path.hpp`, `src/critical/`        | Atharva  | A (full pass), B (incremental) |
+| Oracle                                                  | `oracle/`                                           | Harshil  | tests                          |
+| Evaluation binary `run_ops`                             | `app/`                                              | Darshik  | hidden tests                   |
+| Benchmark harness                                       | `bench/`                                            | Atharva  | scripts                        |
+| Adversarial generators                                  | `adversary/`                                        | Abhishek | bench, scripts                 |
+
+Both structures reuse `DiGraph` and the critical-path engine, so measured differences come from the topological-order strategy and not from different graph storage.
+
+## 9. Evaluation I/O (provisional)
+
+The instructor will publish the required format for Project 01. Until then `app/` implements the following text protocol, one command per line, and the parser is isolated so it can be replaced.
+
+```text
+T <w>            add task (id = next integer, from 0)       -> OK | BAD
+E <u> <v>        add edge u -> v                           -> OK | DUP | CYCLE | BAD
+D <u> <v>        delete edge u -> v                        -> OK | BAD
+W <v> <w>        set duration of v                         -> OK | BAD
+Q LEN            critical-path length                      -> LEN <x>
+Q PATH           one critical path                         -> PATH <v1> <v2> ...
+Q ORDER          one topological order                     -> ORDER <v1> <v2> ...
+```
+
+Invocation: `./bin/run_ops --structure A|B < ops.txt > out.txt`
+
+Example (`T 3`, `T 2`, `T 4`, `E 0 1`, `E 1 2`, `E 2 0`, `Q LEN`) produces `OK OK OK OK OK CYCLE LEN 9`, one item per line.

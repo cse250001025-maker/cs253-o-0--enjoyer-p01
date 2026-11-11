@@ -2,161 +2,188 @@
 
 ## 1. Model and assumptions
 
-Build tasks are vertices in a directed acyclic graph (DAG). An edge `u -> v` means that task `u` must finish before task `v` starts. Each task has a nonnegative execution duration. The models below assume adjacency lists and constant-time vertex/edge access unless a heap operation is stated.
+Build tasks are vertices in a directed acyclic graph (DAG). An edge `u -> v` means that task `u` must finish before task `v` starts. Each task has a nonnegative duration `w(v)`. The graph is stored as adjacency lists in both directions (`out(v)` and `in(v)`), shared by both structures (`DiGraph`, see `INTERFACE.md`).
+
+Cost model conventions:
+
+- Every time is written as a sum of terms with unknown machine constants `c_i`. The constants are fitted from measurements later; they are never chosen to make a prediction fit.
+- Vertex access, `ef(v)` access and `ord(v)` access are constant time. Edge existence and removal are **not** constant time: they scan an adjacency list (see the degree terms below).
+- Logarithms are base 2.
+- A cycle-producing insertion is rejected and changes nothing; the work done to detect the cycle is counted.
+- Query costs are listed separately in section 5 and are not part of the per-update costs.
 
 ### Parameters
 
-| Parameter  | Meaning                                                       |
-| ---------- | ------------------------------------------------------------- |
-| `V`        | Number of build targets/tasks (vertices).                     |
-| `E`        | Number of build dependencies (directed edges).                |
-| `w(v)`     | Execution/build duration of task `v`.                         |
-| `delta_V`  | Number of vertices in the affected subgraph for an update.    |
-| `delta_E`  | Number of edges in the affected subgraph for an update.       |
-| `d_out(v)` | Out-degree of `v`: number of tasks directly dependent on `v`. |
-| `d_in(v)`  | In-degree of `v`: number of direct prerequisites of `v`.      |
-| `K`        | Number of dependency updates in a batch.                      |
+| Parameter             | Meaning                                                                                                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- | --- | ---------------------------------------------------- |
+| `V`, `E`              | Number of tasks and dependencies in the whole graph.                                                                                                                                                                         |
+| `w(v)`                | Duration of task `v`.                                                                                                                                                                                                        |
+| `ef(v)`               | Earliest finish time: `w(v) + max(0, max over predecessors p of ef(p))`.                                                                                                                                                     |
+| `d_out(v)`, `d_in(v)` | Out-degree and in-degree. `sum d_out = sum d_in = E`.                                                                                                                                                                        |
+| `ord(x)`              | Position of `x` in the maintained topological order (Structure B).                                                                                                                                                           |
+| `F`, `Bk`             | For an order-violating insertion `(u, v)` (`ord(u) > ord(v)`): the forward set (vertices reached from `v` with `ord <= ord(u)`) and the backward set (vertices that reach `u` with `ord >= ord(v)`) visited by Pearce-Kelly. |
+| `delta_V`             | `                                                                                                                                                                                                                            | F   | +   | Bk  | `: vertices visited by the topological-order search. |
+| `delta_E`             | Edges scanned by that search (out-edges of `F`, in-edges of `Bk`).                                                                                                                                                           |
+| `sigma_V`             | Vertices processed (popped) by critical-path propagation after an update.                                                                                                                                                    |
+| `sigma_E`             | In-edges and out-edges scanned while processing those vertices.                                                                                                                                                              |
+| `L`                   | Number of vertices on the reported critical path.                                                                                                                                                                            |
+| `K`                   | Number of updates in a batch.                                                                                                                                                                                                |
 
-For any directed graph, `sum(d_out(v)) = sum(d_in(v)) = E`. The values `delta_V` and `delta_E` describe the region actually examined or recomputed by an incremental update; they need not include the whole graph.
+`delta_*` describe the order-maintenance region and `sigma_*` the critical-path region. They are different sets: a small reorder can still change finish times far downstream, and an insertion that respects the order has `delta_V = 0` but may still have a large `sigma_V`. These four quantities map to the counters `vertices_visited`, `edges_scanned` and `cp_vertices_updated` of `INTERFACE.md` section 7, so they can be measured and compared with the model.
 
-Analysis assumes the graph is a DAG after each accepted update. A cycle-producing insertion is rejected, and its detection work is included in the incremental search cost.
+Two terms appear in every insertion, for both structures:
 
-## 2. Structure A: Static ordering and critical-path recomputation
+```text
+T_dup(u, v) = c0 * min(d_out(u), d_in(v))        (duplicate-edge check)
+T_rem(u, v) = c0' * (d_out(u) + d_in(v))         (edge removal, swap-and-pop)
+```
 
-Structure A recomputes a topological ordering and recalculates critical-path values from scratch whenever a dependency changes.
+## 2. Structure A: static recomputation
+
+Structure A recomputes the topological order and the critical-path values from scratch. Design decisions that the model depends on.
+
+- An accepted or rejected edge insertion and every edge deletion trigger a full Kahn pass, and every accepted insertion or deletion also triggers a full critical-path pass.
+- A duration change leaves the order valid, so it triggers only the critical-path pass.
+- Adding an isolated task is `O(1)` amortised (it is appended to the order with `ef = w`).
+- Structure A uses the plain dynamic-programming critical path with **no heap**.
+
+Note on fairness: after a deletion the old order is still valid, so recomputing it is unnecessary work. Structure A is deliberately the naive baseline "recompute everything", and the report must say so when it presents deletion results.
 
 ### Topological sort
 
-Kahn's algorithm processes each vertex once and scans each adjacency list once. DFS-based topological sorting has the same asymptotic bound.
+Kahn's algorithm visits each vertex once and scans each out-list once. DFS-based sorting has the same bound.
 
 ```text
 T_topo(V, E) = c1 * V + c2 * E = Theta(V + E)
 ```
 
-Here, `c1` accounts primarily for vertex initialization and queue/stack operations. `c2` accounts for adjacency-list scans and in-degree updates.
-
 ### Critical-path analysis
 
-Given a topological order, a dynamic-programming pass computes earliest start and finish times by relaxing each edge once. This takes linear time. If an implementation additionally uses a priority queue or max-heap to select or report critical nodes, the heap work adds `O(V * log(V))`:
+Given a topological order, one pass over the vertices computes `ef(v)` by scanning the in-edges of each vertex, stores the best predecessor, and records the maximum.
 
 ```text
-T_critical(V, E) = c3 * V + c4 * E + c5 * V * log(V)
+T_critical(V, E) = c3 * V + c4 * E = Theta(V + E)
 ```
 
-For a plain DAG longest-path dynamic program without heap operations, `c5 = 0` and the critical-path calculation is `Theta(V + E)`. The heap term is implementation-dependent; it is not required by the dynamic program.
+### Per-update cost
+
+```text
+edge insertion, accepted : T_dup + T_topo + T_critical
+edge insertion, rejected : T_dup + (at most) T_topo          (Kahn stops short, then rollback is O(1))
+edge deletion            : T_rem + T_topo + T_critical
+duration change          : T_critical
+```
 
 ### Batch of K updates
 
-If the graph has approximately the same size after each update and both analyses are run from scratch after every update, the predicted total is:
+When the graph keeps roughly the same size:
 
 ```text
-T_static_total(K, V, E) =
-    K * (T_topo(V, E) + T_critical(V, E))
+T_static_total = K_ins_ok * (T_dup + T_topo + T_critical)
+               + K_ins_rej * (T_dup + T_topo)
+               + K_del * (T_rem + T_topo + T_critical)
+               + K_dur * T_critical
 ```
 
-When graph size changes materially during the batch, use the more precise sum:
+When the size changes materially, sum the per-update costs with the actual `V_i`, `E_i`.
+
+## 3. Structure B: incremental order and incremental critical path
+
+Structure B maintains `ord` with the Pearce-Kelly algorithm and maintains `ef` incrementally. It uses two heaps (both our own `BinaryHeap`):
+
+1. a **min-heap keyed by `ord`** to propagate changed `ef` values in topological order, so each vertex is processed once per update;
+2. an **indexed max-heap keyed by `ef(v)`** over all `V` vertices, with an update-key operation, so that `critical_length()` is the top of the heap and `top_k_critical` can be answered without scanning every vertex.
+
+### Insertion that respects the order
+
+If `ord(u) < ord(v)` the order stays valid and no search is needed:
 
 ```text
-sum over i = 1..K of:
-    T_topo(V_i, E_i) + T_critical(V_i, E_i)
+T_order_ok = T_dup + c6                                            (c6 = O(1))
 ```
 
-## 3. Structure B: Incremental topological order
+### Insertion that violates the order
 
-Structure B maintains a valid order using the Pearce-Kelly approach when dependencies are inserted. Let `ord(x)` be the current position of vertex `x`.
-
-### Insertion that respects the current order
-
-For an inserted edge `(u, v)`, if `ord(u) < ord(v)`, the existing order remains valid. After checking endpoints and whether the edge already exists, topological-order maintenance requires no search or reorder:
+If `ord(u) > ord(v)`, Pearce-Kelly searches forward from `v` and backward from `u` inside the affected window. If `u` is reached from `v`, the insertion is rejected as a cycle. Otherwise the two sets are sorted by old position and reassigned to their pooled positions.
 
 ```text
-T_inc_no_change = c6 = O(1)
+T_order_viol(delta_V, delta_E) = T_dup + c7 * delta_V + c8 * delta_E + c9 * delta_V * log(delta_V)
 ```
 
-This excludes any separately required critical-path update.
+A rejected (cycle) insertion costs at most the two search terms and no reordering, and changes nothing.
 
-### Insertion that violates the current order
+### Critical-path propagation
 
-If `ord(u) > ord(v)`, the algorithm searches a bounded region between the endpoints. It checks for a cycle and, if the insertion is valid, reorders the affected vertices:
+After any accepted update, propagation is seeded at the vertex whose `ef` may change: the head `v` of an inserted or deleted edge, or the vertex whose duration changed. Pop the smallest `ord`, recompute `ef(x) = w(x) + max(0, max over in-neighbours)`, and if it changed, update the max-heap and push the out-neighbours. Because vertices leave in topological order, each is processed at most once.
 
 ```text
-T_inc_update(delta_V, delta_E) =
-    c7 * delta_V + c8 * delta_E + c9 * delta_V * log(delta_V)
+T_critical_inc(sigma_V, sigma_E) =
+      c10 * sigma_V + c11 * sigma_E               (recomputing ef, scanning incident edges)
+    + c12 * sigma_V * log(sigma_V)                (propagation min-heap)
+    + c13 * sigma_V * log(V)                      (update-key on the max-heap of all V vertices)
 ```
 
-The first two terms model the bounded graph search. The last models an implementation that uses comparison-based sorting or heap work while reordering. If reordering is implemented without such a structure, that term may be omitted. In the worst case the affected region is the whole graph, so the update can approach or exceed a static pass because of incremental bookkeeping constants.
+The last term is an upper bound: only vertices whose `ef` actually changed update the max-heap. It uses `log(V)` and not `log(sigma_V)` because that heap holds every vertex.
 
-### Incremental critical-path update
-
-After a dependency change, critical-path values may need to be propagated through affected tasks. A localized update is modeled as:
+### Per-update cost
 
 ```text
-T_critical_inc(delta_V) = c10 * delta_V
+insertion, order respected : T_order_ok + T_critical_inc
+insertion, order violated  : T_order_viol + T_critical_inc
+insertion, rejected        : T_dup + c7 * delta_V + c8 * delta_E
+edge deletion              : T_rem + T_critical_inc          (the old order stays valid, no reorder)
+duration change            : T_critical_inc
+add isolated task          : O(log V) (one insertion into the max-heap)
 ```
 
-This linear model assumes each affected task is processed a bounded number of times and its relevant incident edges are accounted for. If the implementation must rescan all incident edges of affected tasks, a more explicit bound is `O(delta_V + delta_E)`. The affected region can extend beyond the vertices whose order changes, since changed predecessor finish times may propagate to downstream tasks.
+After a deletion, finish times can only decrease, and a vertex's new value needs all its in-neighbours, so `sigma_E` counts in-edges as well as out-edges. The insertion bounds must not be quoted as a deletion bound.
 
-For an order-violating insertion, the combined incremental cost is:
-
-```text
-T_inc_total =
-    T_inc_update(delta_V, delta_E) + T_critical_inc(delta_V)
-```
-
-For an insertion that respects the order, replace `T_inc_update` with `c6`.
-
-### Deletions
-
-Pearce-Kelly is an insertion-oriented topological-order maintenance method. Deleting an existing edge does not invalidate a previously valid topological order, so the order can be retained without recomputation. The edge removal itself is constant time when the graph representation supports constant-time removal; otherwise, its cost depends on the adjacency-list lookup.
-
-Critical-path values may still change after a deletion and must be updated for affected downstream tasks. The insertion bounds above should not be presented as a deletion bound for critical-path maintenance.
-
-For a batch with insertions and deletions, sum the applicable per-update costs. For `K` similarly sized, order-violating insertions, for example:
+### Batch of K updates
 
 ```text
-sum over i = 1..K of:
-    T_inc_update(delta_V_i, delta_E_i) + T_critical_inc(delta_V_i)
+T_inc_total = sum over the K updates of the matching per-update cost above
 ```
 
 ## 4. Crossover prediction
 
-The crossover is determined by comparing per-update work, including critical-path maintenance:
+For one update, incremental maintenance wins when
 
 ```text
-T_static_update = T_topo(V, E) + T_critical(V, E)
+T_incremental < T_static, that is
 
-T_incremental_update =
-    T_inc_update(delta_V, delta_E) + T_critical_inc(delta_V)
+  c7*delta_V + c8*delta_E + c9*delta_V*log(delta_V)
++ c10*sigma_V + c11*sigma_E + c12*sigma_V*log(sigma_V) + c13*sigma_V*log(V)
+  <  (c1 + c3) * V + (c2 + c4) * E
 ```
 
-Ignoring constant factors and the optional heap term, incremental maintenance is expected to be faster when the affected subgraph is small compared with the whole graph:
+(the common `T_dup` or `T_rem` term appears on both sides and cancels). Ignoring constants and logarithms this reads `delta + sigma << V + E`, and the rough speedup is
 
 ```text
-delta_V + delta_E << V + E
+speedup ~ (V + E) / (delta_V + delta_E + sigma_V + sigma_E)
 ```
 
-Its rough speedup is:
+The cost of static recomputation does not depend on how large the affected region is, while the incremental cost grows with it, so the two curves cross:
 
 ```text
-(V + E) / (delta_V + delta_E)
+cost
+  ^
+  |  ------------------------------  Static recomputation: about (c1+c3)V + (c2+c4)E,
+  |                         /        flat in the affected size
+  |                       /
+  |                     /   <- Incremental: grows with delta + sigma
+  |        _____------/
+  |  _---""            crossover
+  +----------------------------------------------> affected size (delta + sigma)
 ```
 
-This estimate is subject to search/reordering overhead and the cost of critical-path propagation.
+The incremental curve starts above zero because of fixed bookkeeping (heap setup, duplicate check) and has an `n log n` term, so it may bend upward and cross the static line before the affected region equals the whole graph.
 
-```text
-Execution time
-      ^
-      |  Static recomputation: approximately O(V + E)
-      |  /
-      |  /       Incremental update: approximately
-      | /        O(delta_V + delta_E), plus reordering/propagation
-      |/     ___/
-      +--------------------------------------------> Affected subgraph size
-                            (delta_V + delta_E)
-```
+## 5. Query costs (not included in the per-update costs above)
 
-### Predictions
-
-1. **Local updates:** When the graph is sparse or an update affects only a small region, Pearce-Kelly maintenance should outperform static recomputation. The advantage grows as the affected subgraph shrinks relative to the full graph.
-2. **Large or adversarial updates:** An insertion may force a search and reorder across a large portion of the current order (`delta_V` is close to `V`). Incremental bookkeeping can then erase the benefit and may make the update slower than a simple static Kahn pass. Whether it is slower, and by how much, depends on constants, data structures, and memory behavior; a particular reallocation penalty is not implied by the asymptotic model.
-3. **Critical-path sensitivity:** A small topological reorder does not guarantee a small critical-path update. If changed finish times propagate far downstream, `delta_V` for critical-path maintenance may be larger than the set of reordered vertices, reducing the incremental advantage.
+| Query                | Structure A                                    | Structure B                                                   |
+| -------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| `critical_length()`  | `O(1)` (maximum stored by the pass)            | `O(1)` (top of the max-heap)                                  |
+| `earliest_finish(v)` | `O(1)`                                         | `O(1)`                                                        |
+| `topo_order()`       | `O(V)` (copy)                                  | `O(V)` (copy, built from `ord`)                               |
+| `critical_path()`    | `O(L)` (walk back through stored predecessors) | `O(L)`                                                        |
+| `top_k_critical(k)`  | `O(V log k)`                                   | `O(k log V)` (pop `k` from a copy of the heap, or equivalent) |

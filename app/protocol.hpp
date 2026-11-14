@@ -5,6 +5,7 @@
 #define ONCE4
 
 #include <string>
+#include <climits>
 #include "buildGraph.hpp"
 
 namespace bo::app{

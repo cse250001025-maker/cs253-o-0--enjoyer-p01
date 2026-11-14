@@ -27,7 +27,7 @@ class BuildGraph {
         virtual std::vector<NodeId> topo_order() = 0;     // any valid order
         virtual Weight earliest_finish(NodeId v) = 0;     // -1 if v is out of range
         virtual Weight criticalLen() = 0;             // 0 for an empty graph
-        virtual std::vector<NodeId> critical_path() = 0;  // any valid critical path
+        virtual std::vector<NodeId> criticalPath() = 0;  // any valid critical path
         virtual std::vector<NodeId> top_k_critical(int k) = 0;  // largest ef first
 
         // instrumentation and testing

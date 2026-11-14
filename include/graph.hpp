@@ -78,7 +78,12 @@ namespace bo {
             int noEdges() { return edges; }
 
             bool checkInavariants(std::string* why) {
-                int sum_out = 0;
+                // what the checkInavariants is doing is checking the validity of the constructed graph
+
+                // G1: Edge consistency	Every u → v in out[u] must also appear as u in in[v], and vice versa
+                // G2: No invalid edges	No self-loops or duplicate edges
+                // G3: Edge count consistency	Total outgoing edges and incoming edges must each equal edges
+                // G4: Valid weights	All task durations must be nonnegative                int sum_out = 0;
                 int sum_in = 0;
                 int tot_vx = noVertices();
 

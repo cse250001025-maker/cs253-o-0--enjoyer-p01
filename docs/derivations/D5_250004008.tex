@@ -1,0 +1,51 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{0.35em}\setlength{\parindent}{0pt}
+\newcommand{\TODO}[1]{\textbf{[#1]}}
+\begin{document}
+\noindent{\large\bfseries D5 --- Cost models for A, B and incremental maintenance (Project 1)}\\
+Name: Atharva Kulkarni, Roll no.: 250004008, Team O(0) Enjoyers, role: Analyst.\\
+Written before any measurement; commit: \TODO{commit hash and date -- to be filled in after committing}.
+
+\paragraph{Statement (project document).} \emph{Cost models for A, for B and for incremental maintenance against recomputation, predicting after how many insertions recomputation becomes cheaper, written before measuring.}
+
+\paragraph{Notation.} $V,E$: tasks and dependencies. $\bar w$: mean number of simultaneously ready tasks during Kahn's algorithm (DAG width). For insertion $i$ of edge $u\to v$ with current order $\mathrm{ord}$: $k_i=|\delta F_i|+|\delta B_i|$ is the number of vertices the incremental method visits (forward set from $v$, backward set from $u$, both inside the window $[\mathrm{ord}(v),\mathrm{ord}(u)]$), $e_i$ the edges scanned while building them, and $\bar k=\tfrac1m\sum_i k_i$ (zero for insertions that already respect the order). All $a_j,b_j,c_j$ are per-operation constants (ns) found by a calibration run committed \emph{before} the main experiments.
+
+\paragraph{1. Structure A (Kahn).} A vertex is enqueued exactly when its in-degree counter reaches 0, which happens once, so it is dequeued exactly once; the out-list of each dequeued vertex is scanned once, so each edge decrements one counter exactly once. Hence $V$ queue pushes, $V$ pops, $E$ decrements:
+\[ T_A = a_0 + a_1 V + a_2 E. \]
+Min-heap variant (lexicographically smallest order): the $V$ pushes and $V$ pops now cost $O(\log s)$ comparisons each, with $s$ the current heap size (sift-up $\le\log_2 s$, sift-down $\le 2\log_2 s$). Since $\log$ is concave, the mean of $\log_2 s$ is at most $\log_2\bar w$, so
+\[ T_{A,\mathrm{heap}} \le a_0 + a_1 V + a_2 E + a_3\,V\log_2 \bar w . \]
+The log is of $\bar w$, not of $V$: a chain-like DAG ($\bar w\approx1$) pays almost nothing, a wide DAG pays more.
+
+\paragraph{2. Structure B (iterative DFS).} Each vertex is pushed once (white$\to$grey) and popped once (grey$\to$black); a per-vertex next-edge pointer makes each edge examined exactly once: $T_B = b_0+b_1V+b_2E$. Same operation counts as A, so any gap comes from memory behaviour: DFS touches colour, pointer and stack arrays per step. Memory model: $T=c_{\mathrm{op}}\cdot\mathrm{ops}+c_{\mathrm{miss}}\cdot\mathrm{misses}$, with a knee expected when the working set (about $4V$ for the order, $4V$ for counters, $4E$ for adjacency bytes) exceeds the L2 size of the test machine.
+
+\paragraph{3. Full recomputation.} After each insertion, rerun A on the current graph: $T_{\mathrm{full}}=a_0+a_1V+a_2E_i$.
+
+\paragraph{4. Incremental maintenance (Pearce--Kelly).} If $\mathrm{ord}(u)<\mathrm{ord}(v)$ only the duplicate-edge scan of $u$'s out-list is paid, $c_0$. Otherwise the forward and backward searches visit $k$ vertices and scan $e$ edges, then the two sets and their pooled positions are sorted ($\le k\log_2 k$) and positions reassigned:
+\[ T_{\mathrm{inc}} = c_0 + \mathbb 1[\mathrm{ord}(u)>\mathrm{ord}(v)]\,\bigl(c_1 k + c_2 e + c_3 k\log_2 k\bigr). \]
+Because $\delta F\cup\delta B$ lies inside the window, $k\le \mathrm{ord}(u)-\mathrm{ord}(v)+1\le V$. Mean cost per insertion: $I = c_0 + c_1\bar k + c_2\bar e + c_3\,\overline{k\log_2 k}$. Worst case (adversary, D6): $k=\Theta(V)$ every time, so $I=\Theta(V\log V)$, above $T_{\mathrm{full}}=\Theta(V+E)$ whenever $c_1+c_3\log_2V > a_1 + a_2E/V$.
+
+\paragraph{5. Crossover.} Two framings; both are reported.
+\emph{Per-insertion} (recompute after every edge, as the oracle does): incremental wins iff $I< T_{\mathrm{full}}$, i.e. iff $\bar k$ is below $k^\ast\approx (a_1V+a_2E)/c_1$, a constant fraction of the graph.
+\emph{Batch} ($m$ insertions applied incrementally versus one recomputation at the end, on $E+m$ edges): recomputation is cheaper iff $a_0+a_1V+a_2(E+m) < m\,I$, i.e.
+\[ m > m^\ast=\frac{a_0+a_1V+a_2E}{I-a_2}\;\;\approx\;\frac{T_{\mathrm{full}}(V,E)}{I}\quad (m\ll E,\ I>a_2). \]
+If $I\le a_2$ the incremental method wins for every $m$. Since $T_{\mathrm{full}}$ is linear in $V$, $m^\ast$ grows with $V$ exactly when $\bar k$ grows slower than $V+E$.
+
+\paragraph{6. Falsifiable predictions (committed before measuring).}
+\begin{enumerate}
+\item \textbf{Exact counters.} Kahn queue and DFS: vertices $=V$, edges scanned $=E$. Kahn heap: pushes $=$ pops $=V$. Any other value is a bug or a flaw in the model.
+\item \textbf{Heap vs queue.} Same $V,E$ operations, extra $\Theta(V\log\bar w)$ comparisons: $T_{A,\mathrm{heap}}>T_A$ at every skew level, with heap comparisons per pop $\le 3\log_2\bar w+O(1)$.
+\item \textbf{A vs B.} Same operation counts, so times differ by a constant factor ($0.5\times$ to $2\times$); no change of growth rate with $V$.
+\item \textbf{Skew.} With $V,E$ fixed, op counts are flat in the skew exponent. Time of A (queue) and B should be non-increasing as skew grows, because hub in-degree counters stay in L1/L2 cache. Increase would falsify the cache explanation.
+\item \textbf{Random insertions.} At most half of random insertions violate the current order (pairs already comparable in the DAG never do). $\bar k$ grows sublinearly in $V$ (log--log slope $<1$), so $m^\ast$ increases with $V$ and per-insertion speedup $T_{\mathrm{full}}/I$ exceeds 1 for $V\ge10^3$.
+\item \textbf{Adversarial insertions.} For the Adversary's sequence $k_i=\Theta(V)$ and $I>T_{\mathrm{full}}$ for large $V$: recomputation wins.
+\end{enumerate}
+
+\paragraph{Where used.} \texttt{bench/bench\_main.cpp} (\texttt{exp\_skew}, \texttt{exp\_incr}) records every counter above and $k_i,e_i$ per insertion; \texttt{bench/plot.py} draws predicted vs measured curves and \texttt{results/figures/crossover.csv}; \texttt{REPORT.md} \S9 states the same model.
+
+\paragraph{Sources.} Kahn (1962); Tarjan (1976); Pearce and Kelly (2006); CLRS 3rd ed. \S22.3--22.4.
+
+\paragraph{Status.} The six predictions above are \emph{untested}. The only runs so far used stand-in backends and tiny inputs for software checks; they are not experimental results and neither confirm nor refute any prediction. All constants $a_j,b_j,c_j$ remain to be calibrated.
+\end{document}

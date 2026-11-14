@@ -80,6 +80,7 @@ std::vector<int> parse_list(const char* text) {
     std::stringstream ss(text);
     std::string tok;
     while (std::getline(ss, tok, ',')) v.push_back(static_cast<int>(parse_int("--sizes entry", tok.c_str(), kMinN, kMaxN)));
+    if (text[0] && text[std::strlen(text)-1] == ',') throw std::invalid_argument("--sizes has a trailing empty entry");
     if (v.empty()) throw std::invalid_argument("--sizes needs at least one size");
     return v;
 }
@@ -152,7 +153,11 @@ void exp_skew(const Options& o) {
                 bool ok = fn();
                 int64_t ns = t.stop_ns();
                 if (!ok) fail(std::string(algo) + " failed on the timed run");
-                const Counters& c = global();
+                const Counters c = global();
+                if (std::strcmp(algo, "critical_path") != 0) {
+                    auto error = validate_order(g, order);
+                    if (!error.empty()) fail(std::string(algo) + ": " + error);
+                }
                 csv.row("%llu,%d,%d,%zu,%.2f,%d,%s,%lld,%llu,%llu,%llu,%llu,%llu,%llu,%d,%s",
                         (unsigned long long)seed, rep, o.n, g.m, alpha, maxdeg, algo, (long long)ns,
                         (unsigned long long)c.vertices_processed, (unsigned long long)c.edges_scanned,
@@ -230,6 +235,9 @@ void exp_incr(const Options& o) {
                     fail("unexpected insert result " + std::to_string(static_cast<int>(res)) +
                          " (acyclic by construction)");
                 g.add_edge(u, v);
+                // Validation is outside timing; never accept a successful but invalid order.
+                auto error = validate_order(g, inc.order());
+                if (!error.empty()) fail("incremental order: " + error);
                 int64_t full_ns = -1;  // -1: not timed at this step
                 if (step % o.full_every == 0) {
                     t.start();

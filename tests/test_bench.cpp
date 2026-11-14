@@ -21,6 +21,7 @@
 #include <thread>
 #include <unistd.h>
 
+#include "../include/indexed_heap.hpp"
 #include "../bench/backend.hpp"
 #include "../bench/binary_heap.hpp"
 #include "../bench/counters.hpp"
@@ -683,7 +684,69 @@ static void test_incremental_cycle_guard() {
     CHECK(throws([&] { ref::IncrementalOrder inc(c); }));  // previously wrote out of bounds
 }
 
+static void test_indexed_heap_and_boundaries() {
+    global().reset();
+    bo::IndexedMaxHeap probe;
+    probe.push(0, 1); probe.update(0, 2); probe.pop();
+    probe.push(1, 3); probe.erase(1);
+    CHECK(global().heap_push == (kCountersEnabled ? 2u : 0u));
+    CHECK(global().heap_pop == (kCountersEnabled ? 1u : 0u));
+    CHECK(global().heap_update == (kCountersEnabled ? 1u : 0u));
+    CHECK(global().heap_remove == (kCountersEnabled ? 1u : 0u));
+    bo::IndexedMaxHeap h;
+    std::mt19937 rng(77);
+    std::vector<int64_t> keys(100, 0);
+    std::vector<bool> present(100, false);
+    for (int step = 0; step < 20000; ++step) {
+        int id = rng() % 100;
+        int64_t key = static_cast<int>(rng() % 200) - 100;
+        if (!present[id]) { h.push(id, key); keys[id] = key; present[id] = true; }
+        else if (rng() % 2) { h.update(id, key); keys[id] = key; }
+        else { h.erase(id); present[id] = false; }
+        CHECK(h.check_invariants());
+        int best = -1;
+        size_t size = 0;
+        for (int v = 0; v < 100; ++v) if (present[v]) {
+            ++size;
+            CHECK(h.key(v) == keys[v]);
+            if (best == -1 || keys[v] > keys[best]) best = v;
+        }
+        CHECK(h.size() == size);
+        if (best != -1) CHECK(h.top().id == best);
+        if (step % 3 == 0 && best != -1) {
+            CHECK(h.pop().id == best); present[best] = false;
+        }
+    }
+    CHECK(throws([&] { h.push(-1, 0); }));
+    bo::IndexedMaxHeap empty;
+    CHECK(throws([&] { empty.pop(); }));
+    CHECK(throws([&] { empty.update(0, 1); }));
+    Graph g(2);
+    g.add_edge(0, 1);
+    g.dur = {INT64_MAX, 0};
+    auto r = critical_path(g, {0, 1});
+    CHECK(r.ok && r.project_duration == INT64_MAX);
+    CHECK(top_k_critical(r, 3) == std::vector<int>({0, 1}));
+    g.dur[1] = 1;
+    r = critical_path(g, {0, 1});
+    CHECK(!r.ok && !r.error.empty() && r.ef.empty());
+    g.out[0][0] = 99;
+    CHECK(!critical_path(g, {0, 1}).ok);
+    g.out[0][0] = 1;
+    g.in[1].clear();
+    CHECK(!critical_path(g, {0, 1}).ok);
+    Graph chain(100000);
+    std::vector<int> order;
+    for (int v = 0; v < chain.n; ++v) {
+        chain.dur[v] = 1; order.push_back(v);
+        if (v) chain.add_edge(v-1, v);
+    }
+    r = critical_path(chain, order);
+    CHECK(r.ok && r.project_duration == 100000 && r.path.size() == 100000);
+}
+
 int main() {
+    test_indexed_heap_and_boundaries();
     test_counters();
     test_counter_values();
     test_timer();

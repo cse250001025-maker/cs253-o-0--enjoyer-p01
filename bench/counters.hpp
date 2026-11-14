@@ -23,6 +23,8 @@ struct Counters {
     uint64_t edges_relaxed = 0;       // ES / LS updates in the critical-path passes
     uint64_t heap_push = 0;
     uint64_t heap_pop = 0;
+    uint64_t heap_update = 0;         // indexed key changes
+    uint64_t heap_remove = 0;         // explicit indexed removals (not pop)
     uint64_t heap_compare = 0;        // key comparisons made inside the heap
     uint64_t affected_vertices = 0;   // incremental update: |deltaF| + |deltaB|
     uint64_t affected_edges = 0;      // incremental update: edges scanned in the region

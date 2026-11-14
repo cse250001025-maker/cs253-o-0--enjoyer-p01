@@ -13,16 +13,16 @@ BIN      := ../bin
 
 all: $(BIN)/bench
 
-$(BIN)/bench: bench_main.cpp $(wildcard *.hpp)
+$(BIN)/bench: bench_main.cpp $(wildcard *.hpp ../include/*heap.hpp)
 	@mkdir -p $(BIN)
 	$(CXX) $(CXXFLAGS) -DNDEBUG -o $@ bench_main.cpp
 
 timing: $(BIN)/bench_timing
-$(BIN)/bench_timing: bench_main.cpp $(wildcard *.hpp)
+$(BIN)/bench_timing: bench_main.cpp $(wildcard *.hpp ../include/*heap.hpp)
 	@mkdir -p $(BIN)
 	$(CXX) $(CXXFLAGS) -DNDEBUG -DBENCH_NO_COUNTERS -o $@ bench_main.cpp
 
-test: ../tests/test_bench.cpp $(wildcard *.hpp)
+test: ../tests/test_bench.cpp $(wildcard *.hpp ../include/*heap.hpp)
 	@mkdir -p $(BIN)
 	$(CXX) -std=c++17 -O1 -g -fsanitize=address,undefined -Wall -Wextra -o $(BIN)/test_bench ../tests/test_bench.cpp
 	$(BIN)/test_bench

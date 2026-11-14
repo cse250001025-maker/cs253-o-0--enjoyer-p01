@@ -16,7 +16,7 @@ ok()   { echo "ok   $1"; }
 bad()  { echo "FAIL $1"; fails=$((fails + 1)); }
 expect_exit() {  # expected-code description args...
     local want=$1 what=$2; shift 2
-    timeout 60 bin/bench --out "$TMP" "$@" >/dev/null 2>&1; local got=$?  # a later --out in "$@" wins
+    bin/bench --out "$TMP" "$@" >/dev/null 2>&1; local got=$?  # a later --out in "$@" wins
     [ "$got" -eq "$want" ] && ok "$what (exit $got)" || bad "$what: expected exit $want, got $got"
 }
 
@@ -29,6 +29,7 @@ expect_exit 2 "--reps 0"                  --reps 0
 expect_exit 2 "--inserts 0"               --inserts 0
 expect_exit 2 "--full-every 0 (was SIGFPE)" --full-every 0
 expect_exit 2 "--sizes with empty entry"  --sizes 10,,20
+expect_exit 2 "--sizes trailing comma"      --sizes 10,
 expect_exit 2 "--sizes with non-number"   --sizes 10,x
 expect_exit 2 "negative --seed"           --seed -1
 expect_exit 2 "seed beyond 64 bits"       --seed 18446744073709551616

@@ -6,7 +6,7 @@
 //                  LF[u] = min over dependents v of LS[v],     LS[u] = LF[u] - dur[u]
 // slack[v] = LS[v] - ES[v]; v is critical exactly when slack[v] == 0.
 // Total cost Theta(V + E). No shortest-path routine, no recursion. Durations are int64; the
-// caller must keep sums of durations within int64 range (no overflow checking is done).
+// an unrepresentable path length is rejected with an error before addition.
 //
 // Duplicate edges are harmless (they relax the same values twice). Zero-duration tasks are
 // allowed; a task with slack 0 lies on at least one longest source->sink path.
@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -41,6 +42,7 @@ struct CriticalPathResult {
 // otherwise a message saying what is wrong. Cost Theta(V + E); not counted in any counter.
 inline std::string validate_order(const Graph& g, const std::vector<int>& order) {
     const int n = g.n;
+    if (n < 0 || g.out.size() != static_cast<size_t>(n) || g.in.size() != static_cast<size_t>(n)) return "invalid graph dimensions";
     if (static_cast<int>(g.dur.size()) != n) return "duration vector does not have one entry per task";
     for (int v = 0; v < n; ++v)
         if (g.dur[v] < 0) return "negative duration";
@@ -53,7 +55,22 @@ inline std::string validate_order(const Graph& g, const std::vector<int>& order)
     }
     for (int u = 0; u < n; ++u)
         for (int v : g.out[u])
-            if (pos[u] >= pos[v]) return "order violates a dependency";
+            if (v < 0 || v >= n || pos[u] >= pos[v]) return "invalid dependency or order";
+    // Validate reverse adjacency too: the backward pass must use the same edges.
+    std::vector<std::vector<int>> expected(n);
+    for (int u = 0; u < n; ++u)
+        for (int v : g.out[u]) expected[v].push_back(u);
+    // Compare multisets in linear time without depending on adjacency ordering.
+    std::vector<int64_t> counts(n, 0);
+    for (int v = 0; v < n; ++v) {
+        for (int u : expected[v]) ++counts[u];
+        for (int u : g.in[v]) {
+            if (u < 0 || u >= n) return "invalid incoming dependency";
+            --counts[u];
+        }
+        for (int u : expected[v]) if (counts[u] != 0) return "adjacency lists disagree";
+        for (int u : g.in[v]) if (counts[u] != 0) return "adjacency lists disagree";
+    }
     return "";
 }
 
@@ -73,6 +90,11 @@ inline CriticalPathResult critical_path_unchecked(const Graph& g, const std::vec
     int64_t L = 0;
     for (int u : order) {
         BENCH_COUNT(vertices_processed, 1);
+        if (g.dur[u] > std::numeric_limits<int64_t>::max() - r.es[u]) {
+            CriticalPathResult failed;
+            failed.error = "critical path duration exceeds int64 range";
+            return failed;
+        }
         r.ef[u] = r.es[u] + g.dur[u];
         L = std::max(L, r.ef[u]);
         for (int v : g.out[u]) {
@@ -127,6 +149,24 @@ inline CriticalPathResult critical_path(const Graph& g, const std::vector<int>& 
         return r;
     }
     return critical_path_unchecked(g, order);
+}
+
+// Interface query: all tasks ranked by earliest finish, distinct from duration bottlenecks.
+inline std::vector<int> top_k_critical(const CriticalPathResult& r, size_t k) {
+    if (!r.ok) return {};
+    struct Higher {
+        const std::vector<int64_t>* ef;
+        bool operator()(int a, int b) const {
+            return (*ef)[a] != (*ef)[b] ? (*ef)[a] > (*ef)[b] : a < b;
+        }
+    };
+    BinaryHeap<int, Higher> heap{Higher{&r.ef}};
+    std::vector<int> ids;
+    for (size_t v = 0; v < r.ef.size(); ++v) ids.push_back(static_cast<int>(v));
+    heap.build(std::move(ids));
+    std::vector<int> result;
+    while (result.size() < k && !heap.empty()) result.push_back(heap.pop());
+    return result;
 }
 
 // Bottleneck report: the k critical tasks with the longest durations (ties: smaller id first),

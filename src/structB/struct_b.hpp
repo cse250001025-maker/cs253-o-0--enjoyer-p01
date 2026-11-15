@@ -33,8 +33,7 @@ public:
     IncrementalTopo(DiGraph &graph, Counters &count);
     bool initialize(std::vector<NodeId> &cycle);
     NodeId addTask(Weight w);
-    status addEdge(NodeId u, NodeId v,
-                   std::vector<NodeId> &cycle);
+    status addEdge(NodeId u, NodeId v, std::vector<NodeId> &cycle);
     const std::vector<NodeId>& order() const;
     int position(NodeId v) const;
     bool validate() const;
@@ -42,40 +41,25 @@ public:
 private:
     DiGraph &graph;
     Counters &count;
-
     bool ready = false;
-
     std::vector<NodeId> order_at;
     std::vector<int> pos;
-
-
     std::uint64_t epoch = 0;
     std::vector<std::uint64_t> forward_seen;
     std::vector<std::uint64_t> backward_seen;
-
     std::vector<NodeId> parent;
-
     std::vector<NodeId> forward_set;
     std::vector<NodeId> backward_set;
     std::vector<NodeId> st;
     std::vector<int> slots;
-
     void requireReady() const;
     void beginSearch();
-
     bool dfsOrder(std::vector<NodeId> &new_order,
                   std::vector<NodeId> &cycle);
-
-    bool searchForward(NodeId u, NodeId v,
-                       std::vector<NodeId> &cycle);
-
+    bool searchForward(NodeId u, NodeId v, std::vector<NodeId> &cycle);
     void searchBackward(NodeId u, int left);
-
-
     void reorderAffected();
-
-    void buildCycle(NodeId u, NodeId v,
-                    std::vector<NodeId> &cycle) const;
+    void buildCycle(NodeId u, NodeId v, std::vector<NodeId> &cycle) const;
 };
 
 } 

@@ -92,7 +92,7 @@ void test_oracle_graph_operations() {
 
     // Critical path check: 5 + 10 + 7 = 22
     CHECK(g->criticalLen() == 22);
-    std::vector<bo::NodeId> cp = g->critical_path();
+    std::vector<bo::NodeId> cp = g->criticalPath();
     std::vector<bo::NodeId> expected_cp = {0, 1, 2};
     CHECK(cp == expected_cp);
 

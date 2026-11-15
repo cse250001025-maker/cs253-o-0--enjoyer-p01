@@ -15,7 +15,7 @@ class BuildGraph {
     public:
         virtual ~BuildGraph() = default; // • Virtual Destructor (virtual ~BuildGraph() = default;): This ensures that if you delete (GraphA) through a BuildGraph* pointer, It cleans up its memory properly without leaking.
 
-        virtual char* name() = 0; // "A", "B" or "oracle"
+        virtual const char* name() = 0; // "A", "B" or "oracle"
 
         virtual NodeId addTask(Weight w) = 0; // new isolated task; -1 if w < 0
         virtual status addEdge(NodeId u, NodeId v) = 0;       // u must finish before v
@@ -35,5 +35,8 @@ class BuildGraph {
         virtual void reset() = 0;
         virtual bool checkInvariants(std::string* why) = 0;    // O(V+E), tests only
     };
+    std::unique_ptr<BuildGraph> make_structA();
+    std::unique_ptr<BuildGraph> make_structB();
+    std::unique_ptr<BuildGraph> make_oracle();
 }
 #endif

@@ -5,7 +5,7 @@
 #include <limits>
 #include <vector>
 
-namespace bo {
+namespace bo::app {
     std::vector<std::string> tokens (std::string& line) {
         std::vector<std::string> t;
         int i = 0, n = line.size();
@@ -34,7 +34,7 @@ namespace bo {
         return x >= 0 && x <= std::numeric_limits<NodeId>::max();
     }
 
-    void appendList(std::string& s, std::vector<NodeId>& v) {
+    void appendList(std::string& s, const std::vector<NodeId>& v) {
         for (NodeId x : v) { 
             s += ' '; 
             s += std::to_string(x);
@@ -54,7 +54,7 @@ namespace bo {
         if (op == "T" && t.size() == 2 && to_ll(t[1], &a)) {
             c.kind = Kind::Task; 
             c.a = a;
-        } else if ((op == "E" || op == "D") && t.size() == 3 && to_ll(t[1], a) && to_ll(t[2], &b)) {
+        } else if ((op == "E" || op == "D") && t.size() == 3 && to_ll(t[1], &a) && to_ll(t[2], &b)) {
             if (fitsId(a) & fitsId(b)) {
                 c.kind = op == "E" ? Kind::Edge : Kind::Del;
                 c.a = a;
@@ -74,7 +74,7 @@ namespace bo {
                 Q CHECK	QCheck	Check graph invariants
                 Q EF 3	QEf	Earliest finish of task 3
                 Q TOPK 5	QTopk	Get top 5 critical tasks */
-            string q = t[1];
+            std::string q = t[1];
             if (q == "LEN" && t.size() == 2) c.kind = Kind::QLen;
             else if (q == "PATH" && t.size() == 2) c.kind = Kind::QPath;
             else if (q == "ORDER" && t.size() == 2) c.kind = Kind::QOrder;
@@ -83,7 +83,7 @@ namespace bo {
                 c.kind = Kind::QTopk;
                 c.a = a;
             }
-            else if (q == "EF" && t.size() == 3 && to_ll(t[2], &a) && fits_id(a)) {
+            else if (q == "EF" && t.size() == 3 && to_ll(t[2], &a) && fitsId(a)) {
                 c.kind = Kind::QEf;
                 c.a = a;
             }
@@ -91,7 +91,7 @@ namespace bo {
         return c;
     } 
 
-    bool is_update(Kind k) {
+    bool isUpdate(Kind k) {
         return k == Kind::Task || k == Kind::Edge || k == Kind::Del || k == Kind::Dur;
     }
 
@@ -99,11 +99,11 @@ namespace bo {
         switch (c.kind) {
             case Kind::Skip: return "";
             case Kind::Bad:  return "BAD";
-            case Kind::Task: return g.add_task(c.a) < 0 ? "BAD" : "OK";
-            case Kind::Edge: return to_string(g.addEdge((int)(c.a), (int)(c.b)));
-            case Kind::Del:  return to_string(g.removeEdge((int)(c.a), (int)(c.b)));
-            case Kind::Dur:  return to_string(g.setDuration((int)(c.a), c.b));
-            case Kind::QLen: return "LEN " + std::to_string(g.crticalLen());
+            case Kind::Task: return g.addTask(c.a) < 0 ? "BAD" : "OK";
+            case Kind::Edge: return toString(g.addEdge((int)(c.a), (int)(c.b)));
+            case Kind::Del:  return toString(g.removeEdge((int)(c.a), (int)(c.b)));
+            case Kind::Dur:  return toString(g.setDuration((int)(c.a), c.b));
+            case Kind::QLen: return "LEN " + std::to_string(g.criticalLen());
             case Kind::QPath: { 
                 std::string s = "PATH"; 
                 appendList(s, g.criticalPath()); 
@@ -125,7 +125,7 @@ namespace bo {
             }
             case Kind::QCheck: {
                 std::string why;
-                return g.check_invariants(&why) ? "CHECK OK" : "CHECK FAIL " + why;
+                return g.checkInvariants(&why) ? "CHECK OK" : "CHECK FAIL " + why;
             }
         }
         return "BAD";

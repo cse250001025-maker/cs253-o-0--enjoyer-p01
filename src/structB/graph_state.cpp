@@ -2,120 +2,105 @@
 
 #include <algorithm>
 #include <limits>
-#include <numeric>
 #include <stdexcept>
 
-namespace struct_b {
+/*
+    IncrementalTopo(): connect shared objects and prepare per-vertex storage.
+    requireReady(): reject operations before successful initialization.
+    addTask(): add an isolated vertex and extend the order and search arrays.
+    beginSearch(): clear temporary buffers and advance the search epoch.
+    order(): return the maintained order without copying it.
+    position(): return a valid vertex's position or throw for an invalid ID.
+    validate(): check the permutation, inverse positions, and edge directions.
+*/
 
-IncrementalTopo::IncrementalTopo(int vertex_count)
-    : n_(vertex_count) {
+namespace bo {
 
-    if (n_ < 0) {
-        throw std::invalid_argument("negative vertex count");
-    }
-
-    out_.resize(n_);
-    in_.resize(n_);
-    order_.resize(n_);
-    pos_.resize(n_);
-
-    forward_seen_.assign(n_, 0);
-    backward_seen_.assign(n_, 0);
-    search_parent_.assign(n_, -1);
-
-    // An empty graph accepts any permutation.
-    std::iota(order_.begin(), order_.end(), 0);
-    std::iota(pos_.begin(), pos_.end(), 0);
+IncrementalTopo::IncrementalTopo(DiGraph &graph, Counters &count): graph(graph), count(count){
+    int n = graph.noVertices();
+    pos.assign(n, -1);
+    forward_seen.assign(n, 0);
+    backward_seen.assign(n, 0);
+    parent.assign(n, -1);
+    order_at.reserve(n);
 }
 
-void IncrementalTopo::check_vertex(Vertex v) const {
-    if (v < 0 || v >= n_) {
-        throw std::out_of_range("vertex ID outside [0, n)");
-    }
-}
-
-void IncrementalTopo::require_ready() const {
-    if (!ready_) {
+void IncrementalTopo::requireReady() const{
+    if(!ready){
         throw std::logic_error(
-            "graph has no valid order; initialize with a DAG first"
+            "initialize the topological order first"
         );
     }
 }
 
-void IncrementalTopo::add_edge_unchecked(Vertex u, Vertex v) {
-    out_[u].push_back(v);
-    in_[v].push_back(u);
-    ++edge_count_;
+NodeId IncrementalTopo::addTask(Weight w){
+    requireReady();
+    if(w<0) return -1;
+    NodeId v = graph.addVertex(w);
+    if(v<0) return -1;
+    pos.push_back(static_cast<int>(order_at.size()));
+    order_at.push_back(v);
+    forward_seen.push_back(0);
+    backward_seen.push_back(0);
+    parent.push_back(-1);
+    return v;
 }
 
-void IncrementalTopo::begin_search() {
-    if (epoch_ == std::numeric_limits<std::uint64_t>::max()) {
-        std::fill(forward_seen_.begin(), forward_seen_.end(), 0);
-        std::fill(backward_seen_.begin(), backward_seen_.end(), 0);
-        epoch_ = 1;
-    } else {
-        ++epoch_;
+void IncrementalTopo::beginSearch(){
+    forward_set.clear();
+    backward_set.clear();
+    st.clear();
+    slots.clear();
+    if(epoch==std::numeric_limits<std::uint64_t>::max()){
+        std::fill(forward_seen.begin(), forward_seen.end(), 0);
+        std::fill(backward_seen.begin(), backward_seen.end(), 0);
+        epoch = 1;
+    }
+    else{
+        epoch++;
     }
 }
 
-const std::vector<Vertex>& IncrementalTopo::order() const {
-    require_ready();
-    return order_;
+const std::vector<NodeId>& IncrementalTopo::order() const{
+    requireReady();
+    return order_at;
 }
 
-int IncrementalTopo::position(Vertex v) const {
-    check_vertex(v);
-    require_ready();
-    return pos_[v];
+int IncrementalTopo::position(NodeId v) const{
+    requireReady();
+    if(v<0 || static_cast<std::size_t>(v)>=pos.size()){
+        throw std::out_of_range("invalid vertex ID");
+    }
+    return pos[v];
 }
 
-int IncrementalTopo::vertex_count() const noexcept {
-    return n_;
-}
-
-std::size_t IncrementalTopo::edge_count() const noexcept {
-    return edge_count_;
-}
-
-bool IncrementalTopo::validate() const {
-    if (!ready_) {
+bool IncrementalTopo::validate() const{
+    if(!ready) return false;
+    int n = graph.noVertices();
+    if(order_at.size()!=static_cast<std::size_t>(n) ||
+       pos.size()!=static_cast<std::size_t>(n)){
         return false;
     }
 
-    if (order_.size() != static_cast<std::size_t>(n_) ||
-        pos_.size() != static_cast<std::size_t>(n_)) {
-        return false;
-    }
-
-    std::vector<unsigned char> seen(n_, 0);
-
-    for (int i = 0; i < n_; ++i) {
-        Vertex v = order_[i];
-
-        if (v < 0 || v >= n_ || seen[v]) {
-            return false;
-        }
-
+    std::vector<unsigned char> seen(n, 0);
+    for(int i = 0; i<n; i++){
+        NodeId v = order_at[i];
+        if(v<0 || v>=n || seen[v]) return false;
+        if(pos[v]!=i) return false;
         seen[v] = 1;
+    }
 
-        if (pos_[v] != i) {
-            return false;
+    std::size_t edges = 0;
+    for(NodeId u = 0; u<n; u++){
+        for(NodeId v : graph.outNeighbours(u)){ //graph.hpp needs outNeighbours datamember
+            if(v<0 || v>=n) return false;
+            if(pos[u]>=pos[v]) return false;
+
+            edges++;
         }
     }
 
-    std::size_t counted_edges = 0;
-
-    for (Vertex u = 0; u < n_; ++u) {
-        for (Vertex v : out_[u]) {
-            if (v < 0 || v >= n_ || pos_[u] >= pos_[v]) {
-                return false;
-            }
-
-            ++counted_edges;
-        }
-    }
-
-    return counted_edges == edge_count_;
+    return edges==static_cast<std::size_t>(graph.noEdges());
 }
 
-} // namespace struct_b
+} // namespace bo

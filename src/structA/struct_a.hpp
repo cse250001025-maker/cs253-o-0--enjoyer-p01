@@ -292,7 +292,7 @@ public:
     // Inherited Interface Implementations
     // ---------------------------------------------------------
     
-    char* name() override {
+    const char* name() override {
         static char n[] = "A";
         return n;
     }

@@ -31,6 +31,32 @@ make            # builds ./bin/run_ops, ./bin/app and the test and benchmark bin
 
 ## Quick start
 
+For the application integration only (without the benchmark suite), on Linux:
+
+```bash
+make app integration-test
+./bin/run_ops --structure B --check --counters < tests/integration_ops.txt
+```
+
+Or use the shell script on Linux or WSL, with `g++` and `make` installed:
+
+```bash
+bash scripts/build.sh --test
+./bin/run_ops --structure B --check --counters < tests/integration_ops.txt
+```
+
+Use `A`, `B`, or `oracle` for `--structure`. `bin/app` runs the same protocol
+as `bin/run_ops` (`.exe` on Windows). `--check` verifies invariants after updates;
+`--counters` writes counters to stderr. The integration tests include 5,000 seeded
+updates comparing A/B with the oracle, plus the existing Structure B and oracle tests.
+The example file prints five `OK` lines, then `CYCLE`, `LEN 9`, `PATH 0 1 2`,
+and `CHECK OK`.
+
+The B application adapter preserves the incremental topological-order engine and
+uses the existing full critical-path engine in `bench/critical_path.hpp` for cached
+queries. Incremental critical-path propagation and replacing the benchmark's
+placeholder backends remain separate work.
+
 ```bash
 printf 'T 3\nT 2\nT 4\nE 0 1\nE 1 2\nE 2 0\nQ LEN\n' | ./bin/run_ops --structure B
 ```

@@ -28,6 +28,11 @@
 
 namespace bo {
 
+// Static production DFS kernel for file loading and benchmark adapters.
+// On failure order is empty and cycle contains only a closed simple cycle.
+bool dfs_order(const DiGraph &graph, std::vector<NodeId> &order,
+               std::vector<NodeId> &cycle, Counters &count);
+
 class IncrementalTopo {
 public:
     IncrementalTopo(DiGraph &graph, Counters &count);

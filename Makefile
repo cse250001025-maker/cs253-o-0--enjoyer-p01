@@ -4,8 +4,8 @@ CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PROJECT_CPPFLAGS := -Iinclude -Iapp -include include/types.hpp
 export TMPDIR := $(abspath bin/tmp)
-WITH_B ?= 0
-WITH_ORACLE ?= 0
+WITH_B ?= 1
+WITH_ORACLE ?= 1
 OPS ?= 100000
 SEED ?= 20260928
 A_FACTORY := $(if $(wildcard src/structA/struct_a.cpp),src/structA/struct_a.cpp,app/structure_a_entry.cpp)
@@ -51,10 +51,10 @@ integration-test difftest: | bin $(TMPDIR)
 	@test '$(WITH_B)' = 1 && test '$(WITH_ORACLE)' = 1 || { echo 'BLOCKED: full integration needs WITH_B=1 WITH_ORACLE=1 and reviewed W2/W3 adapters'; exit 1; }
 	@test -f src/structB/build_graph.cpp || { echo 'BLOCKED: W2 B adapter missing'; exit 1; }
 	@test -f tests/$(if $(filter difftest,$@),difftest,test_integration).cpp || { echo 'BLOCKED: W3 $@ harness missing'; exit 1; }
-	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/$(if $(filter difftest,$@),difftest,test_integration).cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o bin/$@
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/$(if $(filter difftest,$@),difftest,test_integration).cpp app/protocol.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o bin/$@
 	bin/$@ $(if $(filter difftest,$@),--ops $(OPS) --seed $(SEED),)
 # Preserve all test groups: missing full-integration prerequisites fail visibly.
-test: check bench-test oracle-test integration-test difftest
+test: worker2-test check bench-test oracle-test integration-test difftest
 sanitize: | $(TMPDIR)
 	$(MAKE) check CXXFLAGS='-std=c++17 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all'
 	$(MAKE) -C bench sanitize
@@ -62,3 +62,7 @@ clean:
 	$(MAKE) -C bench clean
 FORCE:
 .PHONY: all app bench timing smoke bench-test struct-b-test shared-test protocol-test check oracle-test integration-test difftest test sanitize clean FORCE
+
+worker2-test: | bin $(TMPDIR)
+	$(MAKE) -f tests/worker2.mk worker2-test W2_FLAGS='$(CXXFLAGS)'
+.PHONY: worker2-test

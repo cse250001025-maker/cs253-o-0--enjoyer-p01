@@ -16,7 +16,7 @@ namespace bo
         Cycle
     };
 
-    char *toString(status s)
+    inline const char *toString(status s)
     {
         switch (s)
         {

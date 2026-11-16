@@ -26,7 +26,7 @@ A build system has tasks with durations and dependencies between them. It must k
 ## Build
 
 ```bash
-make            # builds bin/run_ops (A), bin/app and the existing stand-in benchmark
+make            # builds bin/run_ops (A/B/oracle), bin/app and the existing stand-in benchmark
 ```
 
 ## Quick start
@@ -50,8 +50,8 @@ LEN 9
 ## Tests
 
 ```bash
-make check      # shared-storage, A CLI and existing B order-engine checks
-make test       # all groups; currently blocked on oracle/B adapter and W3 harnesses
+make check      # shared-storage, A/B/oracle CLI and existing B order-engine checks
+make test       # all groups; full gate still needs the W3 configurable differential harness
 #   operations: 10^5 at c2, 10^6 at final
 # a passing run ends with: ALL TESTS PASSED
 ```
@@ -105,10 +105,18 @@ Input and output follow the format published for Project 01 (until it is publish
 - T. H. Cormen, C. E. Leiserson, R. L. Rivest, C. Stein, _Introduction to Algorithms_ (topological sort, longest paths in DAGs, heaps).
 - AI and other tools: see `TOOLS.md`.
 
-## Current W1 implementation status (16 November 2026)
+## Current integrated status
 
-W1 fixes are applied directly to this project at the user's explicit request; the old integration_output copy was removed. Use `./scripts/build.sh` and `make check`. `bin/app` remains compatible with `bin/run_ops`. Build temporary files stay in `bin/tmp`. See [handoffs/STATUS.md](handoffs/STATUS.md) for actual results and [INTERFACE.md](INTERFACE.md) for the provisional protocol.
+Worker 2 changes from fixes_D2.zip are integrated. Default builds now link actual A, B and oracle. Run:
 
-The default application supports the real existing A implementation. B's order engine is tested, but its BuildGraph adapter is missing. Oracle has a `critical_path`/`criticalPath` override mismatch. Full-backend builds require reviewed owner fixes, then `make app WITH_B=1 WITH_ORACLE=1`. Full correctness requires `make test WITH_B=1 WITH_ORACLE=1 OPS=100000 SEED=20260928`; this is a future gate, not a passing result. The requested W3 differential CLI is `--ops N --seed S`.
+```bash
+./scripts/build.sh
+make worker2-test check oracle-test integration-test
+./bin/run_ops --structure B --check < tests/integration_ops.txt
+```
 
-The bootstrap A factory lives in app/structure_a_entry.cpp and is excluded when src/structA/struct_a.cpp becomes available. All compile commands force the canonical types header ahead of the oracle's old duplicate-type shim; W3 must remove that shim. A/oracle reset migration and eager update-time CP are still owner work. A may defer CP until queries; do not use these timings for full-update claims. Individually valid int64 durations can overflow a path sum; backend arithmetic handling is unresolved. B/oracle, independent differential tests and official submission requirements are not declared complete.
+A has eager scheduling, queue/custom-heap Kahn kernels and counters-only reset. B has incremental EF propagation (including decreases), counters-only reset, and cached latest-start/slack queries on its concrete class. B criticalLen costs O(V), criticalPath O(V+L), and top-k O(V log V). Concrete ES/LS/slack/cycle accessors are not new text commands or common-interface requirements yet.
+
+Existing earliestFinish() naming is preserved; earliest_finish() forwards to it for compatibility. Shared graph storage keeps its existing implementation and ordinary error helper. The oracle's API mismatch and duplicate type shim are fixed. Oracle reset still clears state; its migration remains pending. Integration tests create fresh graphs when they need empty state.
+
+The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. No million-operation claim is made: tests/difftest.cpp is still absent and make test retains that failing full-gate requirement. Benchmark remains stand-in; no real performance-data claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).

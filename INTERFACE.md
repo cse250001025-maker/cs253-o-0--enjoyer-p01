@@ -1,3 +1,5 @@
+> Worker 2 import update (16 November 2026): actual A/B/oracle now link by default. A/B reset is counters-only; oracle reset still clears graph and remains a migration dependency. A scheduling is eager; B propagates EF incrementally. Current canonical query spelling is earliestFinish(), with earliest_finish() forwarding for compatibility. name() returns const char*. B criticalLen is O(V), criticalPath O(V+L); both top-k methods sort in O(V log V). Concrete ES/LS/slack/cycle accessors exist in A/B, but the common API/text protocol does not expose new commands. These facts supersede older missing-adapter/lazy-A/API-mismatch statements below. See handoffs/WORKER2_IMPORT.md.
+
 # Common interface and invariants
 
 Project 01: Build ordering and Critical Paths. Team O(0) Enjoyers.

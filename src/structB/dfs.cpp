@@ -37,13 +37,18 @@ bool IncrementalTopo::initialize(std::vector<NodeId> &cycle){
 }
 
 bool IncrementalTopo::dfsOrder(std::vector<NodeId> &new_order, std::vector<NodeId> &cycle){
+    return dfs_order(graph, new_order, cycle, count);
+}
+
+bool dfs_order(const DiGraph &graph, std::vector<NodeId> &new_order,
+               std::vector<NodeId> &cycle, Counters &count){
     int n = graph.noVertices();
     new_order.clear();
     new_order.reserve(n);
     cycle.clear();
     // 0 = unvisited, 1 = active, 2 = finished.
     std::vector<unsigned char> color(n, 0);
-    parent.assign(n, -1);
+    std::vector<NodeId> parent(n, -1);
     struct Frame {
         NodeId v;
         std::size_t next;

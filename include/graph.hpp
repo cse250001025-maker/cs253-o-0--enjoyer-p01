@@ -14,7 +14,7 @@ namespace bo
         std::vector<std::vector<NodeId>> out_, in_;
         int edges_ = 0;
 
-        bool setError(std::string *why, char *message) const
+        bool setError(std::string *why, const char *message) const
         {
             if (why)
                 *why = message;
@@ -49,14 +49,14 @@ namespace bo
             }
             return static_cast<NodeId>(weights_.size() - 1);
         }
-        int noVertices() const { 
-            return static_cast<int>(weights_.size()); 
+        int noVertices() const {
+            return static_cast<int>(weights_.size());
         }
-        int noEdges() { 
+        int noEdges() const {
             return edges_;
         }
-        
-        Weight getWeight(NodeId v) { 
+
+        Weight getWeight(NodeId v) const {
             return valid(v) ? weights_[v] : -1;
         }
         const std::vector<NodeId> &outNeighbours(NodeId v) const { return out_.at(v); }

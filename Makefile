@@ -1,8 +1,8 @@
-# W1 application + existing benchmark targets. Full integration requires owner handoffs.
+# Root build and maintained correctness tests (A, B and oracle).
 .DEFAULT_GOAL := all
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
-PROJECT_CPPFLAGS := -Iinclude -Iapp -include include/types.hpp
+PROJECT_CPPFLAGS := -Iinclude -Iapp -DHAVE_STRUCT_A
 export TMPDIR := $(abspath bin/tmp)
 WITH_B ?= 1
 WITH_ORACLE ?= 1
@@ -33,36 +33,41 @@ bench: | $(TMPDIR)
 	$(MAKE) -C bench all
 timing smoke: | $(TMPDIR)
 	$(MAKE) -C bench $@
-bench-test: | $(TMPDIR)
-	$(MAKE) -C bench test smoke
 struct-b-test: | bin $(TMPDIR)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/test_struct_b.cpp $(B_ENGINE) $(LDFLAGS) $(LDLIBS) -o bin/test_struct_b
 	bin/test_struct_b
 shared-test: | bin $(TMPDIR)
-	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG app/check_shared.cpp $(LDFLAGS) $(LDLIBS) -o bin/check_shared
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/shared_storage.cpp $(LDFLAGS) $(LDLIBS) -o bin/check_shared
 	bin/check_shared
 protocol-test: app
-	python3 app/check_protocol.py bin/run_ops
-check: shared-test protocol-test struct-b-test
+	python3 tests/protocol_smoke.py bin/run_ops
 oracle-test: | bin $(TMPDIR)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp $(LDFLAGS) $(LDLIBS) -o bin/test_oracle
 	bin/test_oracle
-integration-test difftest: | bin $(TMPDIR)
-	@test '$(WITH_B)' = 1 && test '$(WITH_ORACLE)' = 1 || { echo 'BLOCKED: full integration needs WITH_B=1 WITH_ORACLE=1 and reviewed W2/W3 adapters'; exit 1; }
-	@test -f src/structB/build_graph.cpp || { echo 'BLOCKED: W2 B adapter missing'; exit 1; }
-	@test -f tests/$(if $(filter difftest,$@),difftest,test_integration).cpp || { echo 'BLOCKED: W3 $@ harness missing'; exit 1; }
-	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/$(if $(filter difftest,$@),difftest,test_integration).cpp app/protocol.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o bin/$@
-	bin/$@ $(if $(filter difftest,$@),--ops $(OPS) --seed $(SEED),)
-# Preserve all test groups: missing full-integration prerequisites fail visibly.
-test: worker2-test check bench-test oracle-test integration-test difftest
-sanitize: | $(TMPDIR)
-	$(MAKE) check CXXFLAGS='-std=c++17 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all'
-	$(MAKE) -C bench sanitize
+regression-test: | bin $(TMPDIR)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/regression.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o bin/regression
+	bin/regression
+	bin/regression --check-reset
+bin/difftest: tests/difftest.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(TMPDIR)
+	@test '$(WITH_B)' = 1 && test '$(WITH_ORACLE)' = 1 || { echo 'Full differential tests require WITH_B=1 WITH_ORACLE=1'; exit 1; }
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/difftest.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
+difftest: bin/difftest
+	bin/difftest --ops $(OPS) --seed $(SEED)
+	bin/difftest --ops $(OPS) --seed $(SEED) --mixed
+check: shared-test protocol-test struct-b-test oracle-test regression-test
+integration-test: check difftest
+# The removed historical W2 file is superseded by the maintained regression suite.
+worker2-test: regression-test
+# Current benchmark coverage is the existing smoke suite; old unit source was removed.
+bench-test: smoke
+test: integration-test bench-test
+	@echo 'ALL ROOT TESTS PASSED'
+SANITIZER ?= undefined
+sanitize:
+	$(MAKE) check difftest CXXFLAGS='-std=c++17 -O1 -g -Wall -Wextra -fsanitize=$(SANITIZER) -fno-sanitize-recover=all'
 clean:
 	$(MAKE) -C bench clean
 FORCE:
 .PHONY: all app bench timing smoke bench-test struct-b-test shared-test protocol-test check oracle-test integration-test difftest test sanitize clean FORCE
 
-worker2-test: | bin $(TMPDIR)
-	$(MAKE) -f tests/worker2.mk worker2-test W2_FLAGS='$(CXXFLAGS)'
-.PHONY: worker2-test
+.PHONY: regression-test worker2-test

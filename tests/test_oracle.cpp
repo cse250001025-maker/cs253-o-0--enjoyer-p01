@@ -8,31 +8,38 @@
 #include "../oracle/oracle.hpp"
 
 static int failures = 0;
-#define CHECK(cond)                                                          \
-    do {                                                                     \
-        if (!(cond)) {                                                       \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);       \
-            ++failures;                                                      \
-        }                                                                    \
+#define CHECK(cond)                                                     \
+    do                                                                  \
+    {                                                                   \
+        if (!(cond))                                                    \
+        {                                                               \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            ++failures;                                                 \
+        }                                                               \
     } while (0)
 
-void test_naive_toposort() {
+void test_naive_toposort()
+{
     // 0 -> 1 -> 2
     int n = 3;
     std::vector<std::vector<bo::NodeId>> out(n), in(n);
-    out[0].push_back(1); in[1].push_back(0);
-    out[1].push_back(2); in[2].push_back(1);
+    out[0].push_back(1);
+    in[1].push_back(0);
+    out[1].push_back(2);
+    in[2].push_back(1);
 
     std::vector<bo::NodeId> order;
     CHECK(bo::naive_topological_sort(n, out, in, order));
     CHECK(bo::validate_topological_order(n, out, order));
 
     // Add back-edge 2 -> 0 => Cycle
-    out[2].push_back(0); in[0].push_back(2);
+    out[2].push_back(0);
+    in[0].push_back(2);
     CHECK(!bo::naive_topological_sort(n, out, in, order));
 }
 
-void test_cycle_validator() {
+void test_cycle_validator()
+{
     int n = 5;
     std::vector<std::vector<bo::NodeId>> out(n);
     // Chain: 0 -> 1 -> 2 -> 3 -> 4
@@ -67,7 +74,8 @@ void test_cycle_validator() {
     CHECK(extracted == good_cycle);
 }
 
-void test_oracle_graph_operations() {
+void test_oracle_graph_operations()
+{
     auto g = bo::make_oracle();
     CHECK(g->name() == std::string("oracle"));
 
@@ -107,12 +115,14 @@ void test_oracle_graph_operations() {
     CHECK(g->checkInvariants(&why));
 }
 
-void test_boundary_queries_and_reset() {
+void test_boundary_queries_and_reset()
+{
     auto g = bo::make_oracle();
     CHECK(g->criticalLen() == 0);
     CHECK(g->criticalPath().empty());
     CHECK(g->top_k_critical(0).empty());
-    for (int i = 0; i < 3; ++i) CHECK(g->addTask(0) == i);
+    for (int i = 0; i < 3; ++i)
+        CHECK(g->addTask(0) == i);
     CHECK(g->addEdge(0, 1) == bo::status::Ok);
     CHECK(g->addEdge(1, 2) == bo::status::Ok);
     CHECK(g->criticalLen() == 0);
@@ -128,17 +138,22 @@ void test_boundary_queries_and_reset() {
     CHECK(g->noTasks() == 3 && g->noEdges() == 2);
     CHECK(g->topo_order() == order && g->criticalPath() == path);
     CHECK(g->top_k_critical(3) == top);
-    for (int i = 0; i < 3; ++i) CHECK(g->earliestFinish(i) == 0);
+    for (int i = 0; i < 3; ++i)
+        CHECK(g->earliestFinish(i) == 0);
     CHECK(g->criticalLen() == 0 && g->checkInvariants(nullptr));
-    const auto& c = g->counters();
+    const auto &c = g->counters();
     CHECK(c.v_visited == 0 && c.edge_scan == 0 && c.v_reordered == 0 &&
           c.cp_v_updated == 0 && c.heap_ops == 0);
 }
 
-void test_cycle_edge_cases() {
+void test_cycle_edge_cases()
+{
     std::vector<std::vector<bo::NodeId>> out(7);
-    out[0] = {1}; out[1] = {2}; // First component is acyclic.
-    out[3] = {4}; out[4] = {5}; out[5] = {3};
+    out[0] = {1};
+    out[1] = {2}; // First component is acyclic.
+    out[3] = {4};
+    out[4] = {5};
+    out[5] = {3};
     std::vector<bo::NodeId> cycle;
     CHECK(bo::extract_simple_cycle(7, out, cycle));
     CHECK(bo::validate_simple_cycle(7, out, cycle));
@@ -165,31 +180,40 @@ void test_cycle_edge_cases() {
     CHECK(!bo::extract_simple_cycle(4, out, cycle));
 }
 
-void test_all_four_vertex_graphs() {
+void test_all_four_vertex_graphs()
+{
     // Include self-loops and disconnected components. Independently compare
     // DFS back-edge detection with the required linear-scan removal oracle.
     constexpr int n = 4;
-    for (unsigned mask = 0; mask < (1u << (n * n)); ++mask) {
+    for (unsigned mask = 0; mask < (1u << (n * n)); ++mask)
+    {
         std::vector<std::vector<bo::NodeId>> out(n), in(n);
-        for (int u = 0; u < n; ++u) for (int v = 0; v < n; ++v) {
-            if (mask & (1u << (u * n + v))) {
-                out[u].push_back(v);
-                in[v].push_back(u);
+        for (int u = 0; u < n; ++u)
+            for (int v = 0; v < n; ++v)
+            {
+                if (mask & (1u << (u * n + v)))
+                {
+                    out[u].push_back(v);
+                    in[v].push_back(u);
+                }
             }
-        }
         std::vector<bo::NodeId> order, cycle;
         bool dag = bo::naive_topological_sort(n, out, in, order);
         bool cyclic = bo::extract_simple_cycle(n, out, cycle);
         CHECK(dag != cyclic);
-        if (cyclic) CHECK(bo::validate_simple_cycle(n, out, cycle));
-        else CHECK(cycle.empty() && bo::validate_topological_order(n, out, order));
+        if (cyclic)
+            CHECK(bo::validate_simple_cycle(n, out, cycle));
+        else
+            CHECK(cycle.empty() && bo::validate_topological_order(n, out, order));
     }
 }
 
-void test_duration_updates_and_rejections() {
+void test_duration_updates_and_rejections()
+{
     auto g = bo::make_oracle();
     CHECK(g->addTask(-1) == -1);
-    for (bo::Weight w : {0, 8, 3, 0}) g->addTask(w);
+    for (bo::Weight w : {0, 8, 3, 0})
+        g->addTask(w);
     for (auto edge : {std::pair<int, int>{0, 1}, {0, 2}, {1, 3}, {2, 3}})
         CHECK(g->addEdge(edge.first, edge.second) == bo::status::Ok);
     CHECK(g->earliestFinish(3) == 8);
@@ -215,13 +239,15 @@ void test_duration_updates_and_rejections() {
 
     auto large = bo::make_oracle();
     const auto maximum = std::numeric_limits<bo::Weight>::max();
-    large->addTask(maximum - 7); large->addTask(7);
+    large->addTask(maximum - 7);
+    large->addTask(7);
     CHECK(large->addEdge(0, 1) == bo::status::Ok);
     CHECK(large->earliestFinish(1) == maximum && large->criticalLen() == maximum);
     CHECK(large->checkInvariants(nullptr));
 }
 
-int main() {
+int main()
+{
     test_naive_toposort();
     test_cycle_validator();
     test_oracle_graph_operations();
@@ -230,10 +256,13 @@ int main() {
     test_all_four_vertex_graphs();
     test_duration_updates_and_rejections();
 
-    if (failures == 0) {
+    if (failures == 0)
+    {
         std::printf("ALL ORACLE TESTS PASSED!\n");
         return 0;
-    } else {
+    }
+    else
+    {
         std::printf("%d ORACLE CHECKS FAILED!\n", failures);
         return 1;
     }

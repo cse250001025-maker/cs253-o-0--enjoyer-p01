@@ -49,12 +49,27 @@ LEN 9
 
 ## Tests
 
-```bash
-make check      # shared-storage, A/B/oracle CLI and existing B order-engine checks
-make test       # all groups; full gate still needs the W3 configurable differential harness
-#   operations: 10^5 at c2, 10^6 at final
-# a passing run ends with: ALL TESTS PASSED
-```
+Run these commands from the project root (the folder containing Makefile).
+They compile the current sources and return a nonzero exit status on failure.
+
+| Command                                    | What it runs                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `make check`                               | Shared graph, all-backend CLI, B/oracle unit tests, regressions and reset checks                        |
+| `make test`                                | Everything in check, A/B/oracle differential tests in insertion and mixed modes, benchmark smoke checks |
+| `make test OPS=1000000 SEED=20260928`      | Same suite with one million generated updates **per differential mode**                                 |
+| `make difftest OPS=1000 SEED=7`            | Both differential modes with chosen operation count/seed                                                |
+| `make regression-test`                     | Deterministic regressions and counters-only reset for every backend                                     |
+| `make sanitize OPS=1000`                   | Correctness and differential tests under UBSan                                                          |
+| `make sanitize SANITIZER=address OPS=1000` | Same checks under ASan                                                                                  |
+| `make bench-test`                          | Existing stand-in benchmark smoke suite, not production measurements                                    |
+
+`OPS` counts generated updates in each mode; reported totals also include initial task creation. Default is 100,000 updates, seed 20260928. Builds define HAVE_STRUCT_A and HAVE_STRUCT_B, so differential testing includes oracle,A,B. Assertions stay enabled in C++ tests even when user flags contain NDEBUG. Full checks require the default WITH_B=1 WITH_ORACLE=1.
+
+ASan normally includes leak detection. In environments where LeakSanitizer cannot work under process tracing, use `ASAN_OPTIONS=detect_leaks=0 make sanitize SANITIZER=address OPS=1000`; this checks memory access but does not check leaks. Sanitizer tests rebuild their binaries to avoid using stale optimized executables. Use `make app` afterward to restore the optimized application.
+
+The deleted historical test_bench.cpp, test_worker2.cpp and test_integration.cpp are not prerequisites. Their old W2 entry point delegates to the maintained regression suite; `integration-test` runs check plus differential tests. This does not claim that every assertion in the deleted suites has been reproduced. The benchmark subdirectory's historical unit target still refers to its deleted unit source; use the supported root `make bench-test` smoke target.
+
+Verification of these entry points: `make test` passed with 100,000 generated updates in each mode (100,024 operations including setup), seed 20260928, backends oracle/A/B. UBSan and ASan commands passed with OPS=1000; ASan used detect_leaks=0. The optimized app was rebuilt afterward. Exact commands and exit codes are in `bin/root-test-evidence/checks.json`, with separate logs in the same directory. These are root-command verification results, not million-operation or production-benchmark claims.
 
 ## Evaluation interface (hidden tests)
 
@@ -117,6 +132,6 @@ make worker2-test check oracle-test integration-test
 
 A has eager scheduling, queue/custom-heap Kahn kernels and counters-only reset. B has incremental EF propagation (including decreases), counters-only reset, and cached latest-start/slack queries on its concrete class. B criticalLen costs O(V), criticalPath O(V+L), and top-k O(V log V). Concrete ES/LS/slack/cycle accessors are not new text commands or common-interface requirements yet.
 
-Existing earliestFinish() naming is preserved; earliest_finish() forwards to it for compatibility. Shared graph storage keeps its existing implementation and ordinary error helper. The oracle's API mismatch and duplicate type shim are fixed. Oracle reset still clears state; its migration remains pending. Integration tests create fresh graphs when they need empty state.
+Existing earliestFinish() naming is preserved; earliest_finish() forwards to it for compatibility. Shared graph storage keeps its existing implementation and ordinary error helper. The oracle's API mismatch and duplicate type shim are fixed. Oracle reset now clears counters only; root regressions check reset preservation for A/B/oracle. Integration tests create fresh graphs when they need empty state.
 
-The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. No million-operation claim is made: tests/difftest.cpp is still absent and make test retains that failing full-gate requirement. Benchmark remains stand-in; no real performance-data claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).
+The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. The maintained differential harness is now wired into root make test; only locally recorded operation counts are verified, not an automatic million-operation claim. Benchmark remains stand-in; no real performance-data claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).

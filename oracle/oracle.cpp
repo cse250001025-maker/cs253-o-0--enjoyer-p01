@@ -4,7 +4,7 @@
 #include <queue>
 #include <unordered_set>
 
-namespace bo {
+namespace bo { 
 
 // ----------------------------------------------------------------------------
 // Naive O(V^2) Topological Sort (Linear Scan for In-Degree 0)

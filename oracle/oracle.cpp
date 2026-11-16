@@ -1,8 +1,7 @@
 #include "oracle.hpp"
 
 #include <algorithm>
-#include <queue>
-#include <unordered_set>
+#include <limits>
 
 namespace bo { 
 
@@ -12,21 +11,29 @@ namespace bo {
 bool naive_topological_sort(int n,
                            const std::vector<std::vector<NodeId>>& out,
                            const std::vector<std::vector<NodeId>>& in,
-                           std::vector<NodeId>& order) {
+                           std::vector<NodeId>& order,
+                           Counters* count) {
     order.clear();
+    if (n < 0 || out.size() != static_cast<size_t>(n) ||
+        in.size() != static_cast<size_t>(n)) return false;
+    std::vector<int> indeg(n, 0);
+    for (const auto& neighbours : out) {
+        for (NodeId v : neighbours) {
+            if (count) ++count->edge_scan;
+            if (v < 0 || v >= n) return false;
+            ++indeg[v];
+        }
+    }
     if (n == 0) return true;
     order.reserve(n);
 
-    std::vector<int> indeg(n, 0);
-    for (int v = 0; v < n; ++v) {
-        indeg[v] = static_cast<int>(in[v].size());
-    }
     std::vector<bool> removed(n, false);
 
     for (int step = 0; step < n; ++step) {
         int pick = -1;
         // Brute-force linear scan over all vertices to find one with in-degree 0
         for (int v = 0; v < n; ++v) {
+            if (count) ++count->v_visited;
             if (!removed[v] && indeg[v] == 0) {
                 pick = v;
                 break;
@@ -42,6 +49,7 @@ bool naive_topological_sort(int n,
         order.push_back(pick);
 
         for (NodeId w : out[pick]) {
+            if (count) ++count->edge_scan;
             --indeg[w];
         }
     }
@@ -61,6 +69,8 @@ bool validate_simple_cycle(int n,
         return false;
     };
 
+    if (n < 0 || out.size() != static_cast<size_t>(n))
+        return fail("Invalid graph size");
     if (cycle.empty()) return fail("Cycle is empty");
     if (cycle.size() < 2) return fail("Cycle must contain at least 2 entries (v0, ..., v0)");
 
@@ -115,6 +125,8 @@ bool validate_topological_order(int n,
         return false;
     };
 
+    if (n < 0 || out.size() != static_cast<size_t>(n))
+        return fail("Invalid graph size");
     if (static_cast<int>(order.size()) != n) {
         return fail("T1 violation: order size " + std::to_string(order.size()) + " != V (" + std::to_string(n) + ")");
     }
@@ -129,6 +141,7 @@ bool validate_topological_order(int n,
 
     for (int u = 0; u < n; ++u) {
         for (NodeId v : out[u]) {
+            if (v < 0 || v >= n) return fail("Invalid edge endpoint");
             if (pos[u] >= pos[v]) {
                 return fail("T2 violation: edge " + std::to_string(u) + " -> " + std::to_string(v) +
                             " violates order (pos[" + std::to_string(u) + "]=" + std::to_string(pos[u]) +
@@ -146,41 +159,42 @@ bool extract_simple_cycle(int n,
                           const std::vector<std::vector<NodeId>>& out,
                           std::vector<NodeId>& cycle) {
     cycle.clear();
+    if (n < 0 || out.size() != static_cast<size_t>(n)) return false;
+    for (const auto& edges : out)
+        for (NodeId v : edges) if (v < 0 || v >= n) return false;
     std::vector<int> color(n, 0);  // 0: White, 1: Grey, 2: Black
-    std::vector<NodeId> parent(n, -1);
-    std::vector<NodeId> stack;
+    struct Frame { NodeId vertex; size_t next; };
+    std::vector<Frame> stack;
+    std::vector<int> active_position(n, -1);
 
     for (int s = 0; s < n; ++s) {
         if (color[s] != 0) continue;
-
-        auto dfs = [&](auto& self, NodeId u) -> bool {
-            color[u] = 1;
-            stack.push_back(u);
-
-            for (NodeId v : out[u]) {
-                if (color[v] == 1) {
-                    // Back edge found: u -> v!
-                    // Extract only the simple cycle from v to u
-                    cycle.push_back(v);
-                    for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
-                        cycle.push_back(*it);
-                        if (*it == v) break;
-                    }
-                    std::reverse(cycle.begin(), cycle.end());
-                    return true;
-                }
-                if (color[v] == 0) {
-                    parent[v] = u;
-                    if (self(self, v)) return true;
-                }
+        color[s] = 1;
+        active_position[s] = 0;
+        stack.push_back({s, 0});
+        while (!stack.empty()) {
+            NodeId u = stack.back().vertex;
+            if (stack.back().next == out[u].size()) {
+                color[u] = 2;
+                active_position[u] = -1;
+                stack.pop_back();
+                continue;
             }
-
-            stack.pop_back();
-            color[u] = 2;
-            return false;
-        };
-
-        if (dfs(dfs, s)) return true;
+            NodeId v = out[u][stack.back().next++];
+            if (color[v] == 1) {
+                // A grey vertex is on the active path. Its suffix is the
+                // simple cycle; ancestors before v belong only to the lead-in.
+                for (size_t i = static_cast<size_t>(active_position[v]); i < stack.size(); ++i)
+                    cycle.push_back(stack[i].vertex);
+                cycle.push_back(v);
+                return true;
+            }
+            if (color[v] == 0) {
+                color[v] = 1;
+                active_position[v] = static_cast<int>(stack.size());
+                stack.push_back({v, 0});
+            }
+        }
     }
     return false;
 }
@@ -192,19 +206,11 @@ bool extract_simple_cycle(int n,
 OracleGraph::OracleGraph() = default;
 
 void OracleGraph::reset() {
-    W_.clear();
-    out_.clear();
-    in_.clear();
-    edges_ = 0;
-    order_.clear();
-    ef_.clear();
-    critical_length_ = 0;
-    critical_path_.clear();
     counters_ = Counters{};
 }
 
 NodeId OracleGraph::addTask(Weight w) {
-    if (w < 0) return -1;
+    if (w < 0 || W_.size() >= static_cast<size_t>(std::numeric_limits<NodeId>::max())) return -1;
     NodeId id = static_cast<NodeId>(W_.size());
     W_.push_back(w);
     out_.emplace_back();
@@ -221,7 +227,7 @@ bool OracleGraph::hasEdge(NodeId u, NodeId v) const {
     return false;
 }
 
-bool OracleGraph::reaches(NodeId from, NodeId to) const {
+bool OracleGraph::reaches(NodeId from, NodeId to) {
     if (!valid(from) || !valid(to)) return false;
     if (from == to) return true;
     std::vector<bool> seen(W_.size(), false);
@@ -231,8 +237,10 @@ bool OracleGraph::reaches(NodeId from, NodeId to) const {
 
     for (size_t head = 0; head < q.size(); ++head) {
         NodeId curr = q[head];
+        ++counters_.v_visited;
         if (curr == to) return true;
         for (NodeId nxt : out_[curr]) {
+            ++counters_.edge_scan;
             if (!seen[nxt]) {
                 seen[nxt] = true;
                 q.push_back(nxt);
@@ -299,6 +307,7 @@ Weight OracleGraph::criticalLen() { return critical_length_; }
 std::vector<NodeId> OracleGraph::criticalPath() { return critical_path_; }
 
 std::vector<NodeId> OracleGraph::top_k_critical(int k) {
+    if (k <= 0) return {};
     std::vector<NodeId> ids(W_.size());
     for (size_t i = 0; i < ids.size(); ++i) ids[i] = static_cast<NodeId>(i);
 
@@ -324,55 +333,37 @@ void OracleGraph::full_recompute() {
     if (n == 0) return;
 
     // 1. Run naive O(V^2) topological sort
-    bool ok = naive_topological_sort(n, out_, in_, order_);
+    bool ok = naive_topological_sort(n, out_, in_, order_, &counters_);
     if (!ok) return;
 
-    // 2. Compute earliest finish times (ef) along topological order
-    // Invariant C1: ef(v) = w(v) + max(0, max over predecessors of ef)
-    for (NodeId v : order_) {
-        Weight max_pred_ef = 0;
-        for (NodeId p : in_[v]) {
-            if (ef_[p] > max_pred_ef) {
-                max_pred_ef = ef_[p];
+    counters_.v_reordered += n;
+
+    // 2. Relax outgoing edges in topological order, keeping the maximum.
+    // Before u is processed ef_[u] holds ES(u); afterwards it holds EF(u).
+    // As in INTERFACE.md, all path sums must fit Weight.
+    std::vector<NodeId> parent(n, -1);
+    NodeId end_node = -1;
+    for (NodeId u : order_) {
+        ef_[u] += W_[u];
+        ++counters_.v_visited;
+        ++counters_.cp_v_updated;
+        critical_length_ = std::max(critical_length_, ef_[u]);
+        if (out_[u].empty() && (end_node == -1 || ef_[u] > ef_[end_node]))
+            end_node = u;
+        for (NodeId v : out_[u]) {
+            ++counters_.edge_scan;
+            if (parent[v] == -1 || ef_[u] > ef_[v]) {
+                ef_[v] = ef_[u];
+                parent[v] = u;
             }
-        }
-        ef_[v] = W_[v] + max_pred_ef;
-        if (ef_[v] > critical_length_) {
-            critical_length_ = ef_[v];
         }
     }
 
-    // 3. Reconstruct critical path backwards from a node with ef == critical_length_
-    if (critical_length_ > 0) {
-        NodeId end_node = -1;
-        for (NodeId v : order_) {
-            if (ef_[v] == critical_length_) {
-                end_node = v;
-                break;
-            }
-        }
-
-        if (end_node != -1) {
-            std::vector<NodeId> rev_path;
-            NodeId curr = end_node;
-            rev_path.push_back(curr);
-
-            while (ef_[curr] > W_[curr]) {
-                NodeId best_pred = -1;
-                for (NodeId p : in_[curr]) {
-                    if (ef_[p] + W_[curr] == ef_[curr]) {
-                        best_pred = p;
-                        break;
-                    }
-                }
-                if (best_pred == -1) break;
-                curr = best_pred;
-                rev_path.push_back(curr);
-            }
-            std::reverse(rev_path.begin(), rev_path.end());
-            critical_path_ = std::move(rev_path);
-        }
-    }
+    // 3. Follow tight predecessor edges. Keeping zero-length predecessors
+    // gives a complete source-to-sink path even when every duration is zero.
+    for (NodeId u = end_node; u != -1; u = parent[u])
+        critical_path_.push_back(u);
+    std::reverse(critical_path_.begin(), critical_path_.end());
 }
 
 bool OracleGraph::checkInvariants(std::string* why) {
@@ -438,8 +429,8 @@ bool OracleGraph::checkInvariants(std::string* why) {
     }
 
     // C3 & C4: Critical path validation
-    if (critical_length_ == 0) {
-        if (!critical_path_.empty()) return fail("C3: non-empty path for zero critical length");
+    if (n == 0) {
+        if (!critical_path_.empty()) return fail("C3: non-empty path for empty graph");
     } else {
         if (critical_path_.empty()) return fail("C3: empty critical path");
         Weight path_weight = 0;

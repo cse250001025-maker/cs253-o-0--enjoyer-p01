@@ -20,7 +20,8 @@ namespace bo {
 bool naive_topological_sort(int n,
                            const std::vector<std::vector<NodeId>>& out,
                            const std::vector<std::vector<NodeId>>& in,
-                           std::vector<NodeId>& order);
+                           std::vector<NodeId>& order,
+                           Counters* count = nullptr);
 
 // Strict Simple Cycle Validator:
 // Accepts ONLY an elementary simple cycle: v0 -> v1 -> ... -> vk-1 -> v0.
@@ -36,7 +37,8 @@ bool validate_topological_order(int n,
                                const std::vector<NodeId>& order,
                                std::string* why = nullptr);
 
-// Ground-truth simple cycle extractor using 3-color DFS back-edge detection.
+// Independent simple cycle extractor using iterative 3-color DFS back-edge detection.
+// Searches all components and avoids recursive-stack overflow on long chains.
 // Returns true and fills cycle with a pure simple cycle if one exists.
 bool extract_simple_cycle(int n,
                           const std::vector<std::vector<NodeId>>& out,
@@ -70,7 +72,7 @@ public:
     Counters& counters() override {
         return counters_;
     }
-    void reset() override;
+    void reset() override; // Counters only; obtain an empty graph from make_oracle().
     bool checkInvariants(std::string* why) override;
 
 private:
@@ -78,7 +80,7 @@ private:
         return v >= 0 && v < static_cast<int>(W_.size());
     }
     bool hasEdge(NodeId u, NodeId v) const;
-    bool reaches(NodeId from, NodeId to) const;
+    bool reaches(NodeId from, NodeId to);
     void full_recompute();
 
     std::vector<Weight> W_;

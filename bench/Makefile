@@ -1,26 +1,23 @@
-# Legacy stand-in runner: all/timing/smoke. Never use its CSVs as production data.
-# test runs the maintained smoke suite; historical test_bench.cpp was removed.
-# sanitize invokes production correctness sanitizers at the root, then legacy smoke.
-# Actual production update benchmark: make real-bench at the root.
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra
 BIN      := ../bin
+SOURCES  := bench_main.cpp ../src/structA/struct_a.cpp ../src/structB/build_graph.cpp \
+            ../src/structB/graph_state.cpp ../src/structB/dfs.cpp ../src/structB/pearce_kelly.cpp
+HEADERS  := $(wildcard *.hpp ../include/*.hpp ../src/structA/*.hpp ../src/structB/*.hpp)
 
 all: $(BIN)/bench
 
-$(BIN)/bench: bench_main.cpp $(wildcard *.hpp)
+$(BIN)/bench: $(SOURCES) $(HEADERS) Makefile
 	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -DNDEBUG -o $@ bench_main.cpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
 
+# Compatibility entry point. Both names measure the production instrumentation.
 timing: $(BIN)/bench_timing
-$(BIN)/bench_timing: bench_main.cpp $(wildcard *.hpp)
-	@mkdir -p $(BIN)
-	$(CXX) $(CXXFLAGS) -DNDEBUG -DBENCH_NO_COUNTERS -o $@ bench_main.cpp
+$(BIN)/bench_timing: $(BIN)/bench
+	cp $< $@
 
-# The historical unit source was removed; current maintained coverage is smoke.
 test: smoke
 
-# Production correctness sanitizers live at the root; smoke uses legacy stand-ins.
 sanitize:
 	$(MAKE) -C .. sanitize
 	$(MAKE) smoke
@@ -32,3 +29,10 @@ clean:
 	rm -rf $(BIN)
 
 .PHONY: all timing test sanitize smoke clean
+
+calibration: $(BIN)/calibration_features
+$(BIN)/calibration_features: calibration_features.cpp $(filter-out bench_main.cpp,$(SOURCES)) $(HEADERS) Makefile
+	@mkdir -p $(BIN)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) $(LDFLAGS) $(LDLIBS) -o $@
+
+.PHONY: calibration

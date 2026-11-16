@@ -8,11 +8,16 @@
 #include <vector>
 #include "struct_b.hpp"
 #include "min_heap.hpp"
+#include "../../include/indexed_heap.hpp"
 #include "../../include/buildGraph.hpp"
+
+namespace bench { struct Backend; }
 
 namespace bo {
 
 class StructureB final : public BuildGraph {
+    friend struct bench::Backend;
+
     DiGraph graph;
     Counters count;
     IncrementalTopo topo{graph, count};
@@ -21,12 +26,11 @@ class StructureB final : public BuildGraph {
     std::vector<NodeId> pred;
     std::vector<std::uint64_t> queued;
     std::uint64_t epoch = 0;
-    mutable std::vector<Weight> latest;
-    mutable bool latest_dirty = true;
+    // Global indexed max-heap over EF (ties: smaller id first). Kept in sync
+    // with ef on every change, so criticalLen()/criticalPath() start in O(1).
+    IndexedMaxHeap top{0, &count.heap_ops};
 
-    Weight maxFinish() const {
-        return ef.empty() ? 0 : *std::max_element(ef.begin(), ef.end());
-    }
+    Weight maxFinish() const { return top.empty() ? 0 : top.topKey(); }
 
     void initializeFinish(){
         int n = graph.noVertices();
@@ -34,6 +38,7 @@ class StructureB final : public BuildGraph {
         pred.assign(n, -1);
         queued.assign(n, 0);
         for(NodeId v = 0; v<n; v++) ef[v] = graph.getWeight(v);
+        top = IndexedMaxHeap(n, &count.heap_ops);
         // Relax outgoing edges in DFS topological order, keeping the maximum.
         for(NodeId u : topo.order()){
             count.v_visited++;
@@ -47,6 +52,7 @@ class StructureB final : public BuildGraph {
                 }
             }
         }
+        for(NodeId v = 0; v<n; v++) top.push(v, ef[v]);
     }
 
     void propagate(NodeId start){
@@ -82,21 +88,20 @@ class StructureB final : public BuildGraph {
             pred[v] = bp; // Repair a removed tied predecessor even if EF stays equal.
             if(value==ef[v]) continue;
             ef[v] = value;
+            top.update(v, value);
             for(NodeId next : graph.outNeighbours(v)){
                 count.edge_scan++;
                 push(next);
             }
         }
-        latest_dirty = true;
     }
 
-    // Latest times depend on the global deadline; even an isolated new longest
-    // task may change every slack. This explicit query costs O(V+E), then O(1)
-    // while cached. Query work does not modify cumulative update counters.
-    void refreshLatest() const {
-        if(!latest_dirty) return;
+    // Latest times depend on the global deadline, so they are computed per
+    // query in O(V+E) from the maintained order and EF; no cache, no dirty
+    // flag. Query work does not modify cumulative update counters.
+    std::vector<Weight> computeLatest() const {
         Weight length = maxFinish();
-        latest.resize(ef.size());
+        std::vector<Weight> latest(ef.size());
         for(NodeId v = 0; v<graph.noVertices(); v++) latest[v] = length-graph.getWeight(v);
         const auto &order = topo.order();
         for(std::size_t i = order.size(); i>0; i--){
@@ -105,7 +110,17 @@ class StructureB final : public BuildGraph {
                 latest[u] = std::min(latest[u], latest[v]-graph.getWeight(u));
             }
         }
-        latest_dirty = false;
+        return latest;
+    }
+
+    template<class BeforeCriticalPath>
+    status insertEdgeWithMaintenance(NodeId u, NodeId v, BeforeCriticalPath before_critical_path) {
+        status result = topo.addEdge(u, v, cycle);
+        if (result == status::Ok) {
+            before_critical_path();
+            propagate(v);
+        }
+        return result;
     }
 
 public:
@@ -128,14 +143,13 @@ public:
             pred.push_back(-1);
             queued.push_back(0);
             count.cp_v_updated++;
-            latest_dirty = true;
+            top.reserveIds(ef.size());
+            top.push(v, w);
         }
         return v;
     }
     status addEdge(NodeId u, NodeId v) override {
-        status s = topo.addEdge(u, v, cycle);
-        if(s==status::Ok) propagate(v);
-        return s;
+        return insertEdgeWithMaintenance(u, v, [] {});
     }
     status removeEdge(NodeId u, NodeId v) override {
         status s = graph.removeEdge(u, v);
@@ -155,19 +169,19 @@ public:
     Weight earliestStart(NodeId v) const { return graph.valid(v) ? ef[v]-graph.getWeight(v) : -1; }
     Weight latestStart(NodeId v) const {
         if(!graph.valid(v)) return -1;
-        refreshLatest();
-        return latest[v];
+        return computeLatest()[v];
     }
     Weight slack(NodeId v) const {
         if(!graph.valid(v)) return -1;
-        refreshLatest();
-        return latest[v]-earliestStart(v);
+        return computeLatest()[v]-earliestStart(v);
     }
     const std::vector<NodeId>& lastCycleVertices() const { return cycle; }
+    // Stored critical-path predecessor of v (-1: none). Exposed for verification tests.
+    NodeId pathPredecessor(NodeId v) const { return graph.valid(v) ? pred[v] : -1; }
 
     std::vector<NodeId> criticalPath() override {
         if(ef.empty()) return {};
-        NodeId v = static_cast<NodeId>(std::max_element(ef.begin(), ef.end())-ef.begin());
+        NodeId v = top.topId();
         std::vector<NodeId> path;
         while(v!=-1){
             path.push_back(v);
@@ -195,7 +209,10 @@ public:
         if(ef.size()!=static_cast<std::size_t>(graph.noVertices()) || pred.size()!=ef.size()){
             return fail("C1: cache size mismatch");
         }
+        if(top.size()!=ef.size()) return fail("H3: heap size mismatch");
+        if(!top.checkInvariants(why)) return false;
         for(NodeId v = 0; v<graph.noVertices(); v++){
+            if(!top.contains(v) || top.key(v)!=ef[v]) return fail("H2: heap key differs from ef");
             Weight best = 0;
             for(NodeId p : graph.inNeighbours(v)) best = std::max(best, ef[p]);
             if(ef[v]!=best+graph.getWeight(v)) return fail("C1: invalid earliest finish");

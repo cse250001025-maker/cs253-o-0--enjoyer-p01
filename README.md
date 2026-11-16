@@ -26,7 +26,7 @@ A build system has tasks with durations and dependencies between them. It must k
 ## Build
 
 ```bash
-make            # builds bin/run_ops (A/B/oracle), bin/app and the existing stand-in benchmark
+make            # builds bin/run_ops (A/B/oracle), bin/app and the production A/B benchmarks
 ```
 
 ## Quick start
@@ -61,13 +61,13 @@ They compile the current sources and return a nonzero exit status on failure.
 | `make regression-test`                     | Deterministic regressions and counters-only reset for every backend                                     |
 | `make sanitize OPS=1000`                   | Correctness and differential tests under UBSan                                                          |
 | `make sanitize SANITIZER=address OPS=1000` | Same checks under ASan                                                                                  |
-| `make bench-test`                          | Existing stand-in benchmark smoke suite, not production measurements                                    |
+| `make bench-test`                          | Smoke checks for the production benchmark and its CSV output                                    |
 
 `OPS` counts generated updates in each mode; reported totals also include initial task creation. Default is 100,000 updates, seed 20260928. Builds define HAVE_STRUCT_A and HAVE_STRUCT_B, so differential testing includes oracle,A,B. Assertions stay enabled in C++ tests even when user flags contain NDEBUG. Full checks require the default WITH_B=1 WITH_ORACLE=1.
 
 ASan normally includes leak detection. In environments where LeakSanitizer cannot work under process tracing, use `ASAN_OPTIONS=detect_leaks=0 make sanitize SANITIZER=address OPS=1000`; this checks memory access but does not check leaks. Sanitizer tests rebuild their binaries to avoid using stale optimized executables. Use `make app` afterward to restore the optimized application.
 
-The deleted historical test_bench.cpp, test_worker2.cpp and test_integration.cpp are not prerequisites. Their old W2 entry point delegates to the maintained regression suite; `integration-test` runs check plus differential tests. This does not claim that every assertion in the deleted suites has been reproduced. The benchmark subdirectory's historical unit target still refers to its deleted unit source; use the supported root `make bench-test` smoke target.
+The deleted historical test_bench.cpp, test_worker2.cpp and test_integration.cpp are not prerequisites. Their old W2 entry point delegates to the maintained regression suite; `integration-test` runs check plus differential tests. This does not claim that every assertion in the deleted suites has been reproduced. Use the supported root `make bench-test` smoke target.
 
 Verification of these entry points: `make test` passed with 100,000 generated updates in each mode (100,024 operations including setup), seed 20260928, backends oracle/A/B. UBSan and ASan commands passed with OPS=1000; ASan used detect_leaks=0. The optimized app was rebuilt afterward. Exact commands and exit codes are in `bin/root-test-evidence/checks.json`, with separate logs in the same directory. These are root-command verification results, not million-operation or production-benchmark claims.
 
@@ -83,7 +83,7 @@ Input and output follow the format published for Project 01 (until it is publish
 ## Benchmarks and figures
 
 ```bash
-./scripts/build.sh     # builds the application and existing benchmark
+./scripts/build.sh     # builds the application and production benchmarks
 # scripts/run_all.sh is empty and awaits W4 implementation.
 ```
 
@@ -107,9 +107,7 @@ Input and output follow the format published for Project 01 (until it is publish
 
 ## Results at a glance
 
-| Quantity | Structure A | Structure B | Notes                      |
-| -------- | ----------- | ----------- | -------------------------- |
-|          |             |             | See `REPORT.md` section 11 |
+[REPORT.md](REPORT.md) gives the Task 4 calibration, measured prediction outcomes, and final audit.
 
 ## Known limitations
 
@@ -130,14 +128,18 @@ make worker2-test check oracle-test integration-test
 ./bin/run_ops --structure B --check < tests/integration_ops.txt
 ```
 
-A has eager scheduling, queue/custom-heap Kahn kernels and counters-only reset. B has incremental EF propagation (including decreases), counters-only reset, and cached latest-start/slack queries on its concrete class. B criticalLen costs O(V), criticalPath O(V+L), and top-k O(V log V). Concrete ES/LS/slack/cycle accessors are not new text commands or common-interface requirements yet.
+A has eager scheduling, queue/custom-heap Kahn kernels and counters-only reset. B has incremental EF propagation (including decreases), counters-only reset, and latest-start and slack queries on its concrete class. B criticalLen reads the indexed maximum in O(1), criticalPath walks maintained predecessors in O(L), and top-k sorts in O(V log V). Concrete ES/LS/slack/cycle accessors are not new text commands or common-interface requirements yet.
 
 Existing earliestFinish() naming is preserved; earliest_finish() forwards to it for compatibility. Shared graph storage keeps its existing implementation and ordinary error helper. The oracle's API mismatch and duplicate type shim are fixed. Oracle reset now clears counters only; root regressions check reset preservation for A/B/oracle. Integration tests create fresh graphs when they need empty state.
 
-The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. The maintained differential harness is now wired into root make test; only locally recorded operation counts are verified, not an automatic million-operation claim. Benchmark remains stand-in; no real performance-data claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).
+The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. The maintained differential harness is now wired into root make test; only locally recorded operation counts are verified, not an automatic million-operation claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).
 
 ## Current reproduction entry point
 
 Run `./scripts/run_all.sh quick` for root correctness tests (1,000 updates per differential mode), actual A/B update benchmark smoke (five repetitions), CSV summaries and source/machine provenance. `full` increases correctness testing to 100,000 updates per mode; benchmark remains deliberately smoke-sized. Output is results/smoke/<mode>/. Any failure stops the script. This supersedes earlier statements that run_all.sh is empty.
 
-`make real-bench` builds bin/real_updates. Optional arguments are vertices, updates, repetitions, seed. It measures production updates with counters enabled and includes per-operation clock overhead. Setup, queries, validation and CSV writes are excluded. Legacy bin/bench and its plots remain explicitly stand-in; they do not establish real A/B performance. Final report experiments/model freeze are separate unfinished work.
+`make bench` builds `bin/bench`. Run `mkdir -p results/raw && bin/bench --out results/raw` for both experiments. `skew.csv` measures the production A queue and heap Kahn kernels and the production B DFS kernel. `incr.csv` replays the same seeded acyclic insertions on separate ordering-only and complete A/B instances. Ordering-only time includes edge validation and storage. Complete time includes the same ordering work followed by eager critical-path maintenance. The phase boundary is sampled inside the complete operation, and its two durations add to the complete time. A uses its default min-heap Kahn order. B maintains earliest finish, critical predecessors, and an indexed maximum during the update. Its path query materializes the maintained predecessor chain. B's separate latest-start and slack queries are outside the benchmark.
+
+The harness measures B on every insertion. `--full-every F` records A timings on steps divisible by F, with -1 elsewhere. Both A instances still apply every insertion. Production counters are enabled for both `make bench` and the compatibility target `make timing`. Setup, validation, and CSV writes are outside the timed regions. Run `python3 bench/summarize.py results/raw` to print the tables.
+
+`make real-bench` builds `bin/real_updates`, a separate mixed production-update smoke benchmark. Its optional arguments are vertices, updates, repetitions, and seed.

@@ -37,26 +37,6 @@ struct CriticalPathResult {
     std::vector<int> path;            // representative critical path
 };
 
-// Returns "" when `order` is a valid topological order of g and every duration is nonnegative;
-// otherwise a message saying what is wrong. Cost Theta(V + E); not counted in any counter.
-inline std::string validate_order(const Graph& g, const std::vector<int>& order) {
-    const int n = g.n;
-    if (static_cast<int>(g.dur.size()) != n) return "duration vector does not have one entry per task";
-    for (int v = 0; v < n; ++v)
-        if (g.dur[v] < 0) return "negative duration";
-    if (static_cast<int>(order.size()) != n) return "order does not contain every task exactly once";
-    std::vector<int> pos(n, -1);
-    for (int i = 0; i < n; ++i) {
-        int v = order[i];
-        if (v < 0 || v >= n || pos[v] != -1) return "order is not a permutation of the tasks";
-        pos[v] = i;
-    }
-    for (int u = 0; u < n; ++u)
-        for (int v : g.out[u])
-            if (pos[u] >= pos[v]) return "order violates a dependency";
-    return "";
-}
-
 // Same result as critical_path() but WITHOUT validating its input: the caller guarantees
 // validate_order(g, order).empty(). Exists so the benchmark can time the two passes alone;
 // application code should call critical_path().

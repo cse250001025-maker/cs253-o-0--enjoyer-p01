@@ -51,9 +51,9 @@ def fig_incr(rows, out, params):
     for r in rows:
         n, rep = int(r["n"]), int(r["rep"])
         per[n][rep]["aff"].append(int(r["affected_vertices"]))
-        per[n][rep]["inc"].append(int(r["inc_ns"]) / 1e3)
-        if int(r["full_ns"]) >= 0:
-            per[n][rep]["full"].append(int(r["full_ns"]) / 1e3)
+        if int(r["a_order_only_ns"]) >= 0:
+            per[n][rep]["inc"].append(int(r["b_order_only_ns"]) / 1e3)
+            per[n][rep]["full"].append(int(r["a_order_only_ns"]) / 1e3)
     def agg(key):
         return [mean_sd([st.mean(per[n][rep][key]) for rep in per[n]]) for n in sizes]
     aff, inc, full = agg("aff"), agg("inc"), agg("full")
@@ -67,13 +67,13 @@ def fig_incr(rows, out, params):
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_incr_region.png"), dpi=150); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(6.4, 4.2))
-    ax.errorbar(sizes, [a[0] for a in inc], yerr=[a[1] for a in inc], marker="o", capsize=3, label="incremental (Pearce-Kelly)")
-    ax.errorbar(sizes, [a[0] for a in full], yerr=[a[1] for a in full], marker="s", capsize=3, label="full recomputation (Kahn)")
+    ax.errorbar(sizes, [a[0] for a in inc], yerr=[a[1] for a in inc], marker="o", capsize=3, label="B ordering update (Pearce-Kelly)")
+    ax.errorbar(sizes, [a[0] for a in full], yerr=[a[1] for a in full], marker="s", capsize=3, label="A ordering update (Kahn heap)")
     if params and "full_us_per_VE" in params:
-        ax.plot(sizes, [params["full_us_per_VE"] * 5 * n for n in sizes], "--", label="full, predicted c(V+E)")
+        ax.plot(sizes, [params["full_us_per_VE"] * 5 * n for n in sizes], "--", label="A, predicted c(V+E)")
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlabel("number of tasks V (log)"); ax.set_ylabel("time per inserted edge (us, log)")
-    ax.set_title("Incremental maintenance vs full recomputation")
+    ax.set_title("Ordering-only cost per insertion")
     ax.legend(fontsize=8); ax.grid(alpha=0.3, which="both")
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_incr_time.png"), dpi=150); plt.close(fig)
 

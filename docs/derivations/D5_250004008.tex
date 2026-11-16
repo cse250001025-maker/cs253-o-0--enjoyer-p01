@@ -1,51 +1,155 @@
 \documentclass[10pt]{article}
 \usepackage[margin=0.8in]{geometry}
-\usepackage{amsmath,amssymb,booktabs,enumitem}
-\setlist{nosep,leftmargin=1.2em}
-\setlength{\parskip}{0.35em}\setlength{\parindent}{0pt}
-\newcommand{\TODO}[1]{\textbf{[#1]}}
+\usepackage{amsmath,amssymb,booktabs,array}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
 \begin{document}
-\noindent{\large\bfseries D5 --- Cost models for A, B and incremental maintenance (Project 1)}\\
-Name: Atharva Kulkarni, Roll no.: 250004008, Team O(0) Enjoyers, role: Analyst.\\
-Written before any measurement; commit: \TODO{commit hash and date -- to be filled in after committing}.
+\noindent{\large\bfseries D5 --- Build ordering and critical-path cost calibration (Project 1)}\\
+Atharva Kulkarni, roll no. 250004008, Team O(0) Enjoyers, Analyst.
 
-\paragraph{Statement (project document).} \emph{Cost models for A, for B and for incremental maintenance against recomputation, predicting after how many insertions recomputation becomes cheaper, written before measuring.}
+\paragraph{Prediction history.}
+The original D5 source is preserved verbatim in \texttt{D5\_original.tex} from
+commit \texttt{b405bd5} (12 November 2026). The original analysis report is
+preserved in \texttt{REPORT\_original.md}. The models and predictions below were
+revised with Task~4 results in hand. Seed 20260932 was excluded from the fits.
 
-\paragraph{Notation.} $V,E$: tasks and dependencies. $\bar w$: mean number of simultaneously ready tasks during Kahn's algorithm (DAG width). For insertion $i$ of edge $u\to v$ with current order $\mathrm{ord}$: $k_i=|\delta F_i|+|\delta B_i|$ is the number of vertices the incremental method visits (forward set from $v$, backward set from $u$, both inside the window $[\mathrm{ord}(v),\mathrm{ord}(u)]$), $e_i$ the edges scanned while building them, and $\bar k=\tfrac1m\sum_i k_i$ (zero for insertions that already respect the order). All $a_j,b_j,c_j$ are per-operation constants (ns) found by a calibration run committed \emph{before} the main experiments.
+\paragraph{Scope and notation.}
+A uses Kahn with a min-heap by default and recomputes the schedule. B uses
+\textbf{Pearce--Kelly} to maintain the order and propagates changes to the
+schedule incrementally. B uses iterative DFS to initialize its order. The
+static DFS timing is a separate baseline. Let $V,E$ be task and edge
+counts and $E$ refer to the post-insertion graph for update costs. All logs
+are base two, and $x\log x=0$ at $x=0$. Metric~1 times ordering independently.
+In the insertion experiment it includes edge validation and storage.
+Metric~2 measures the same ordering work plus eager critical-path maintenance
+in one operation. Its two phase times partition the measured total.
 
-\paragraph{1. Structure A (Kahn).} A vertex is enqueued exactly when its in-degree counter reaches 0, which happens once, so it is dequeued exactly once; the out-list of each dequeued vertex is scanned once, so each edge decrements one counter exactly once. Hence $V$ queue pushes, $V$ pops, $E$ decrements:
-\[ T_A = a_0 + a_1 V + a_2 E. \]
-Min-heap variant (lexicographically smallest order): the $V$ pushes and $V$ pops now cost $O(\log s)$ comparisons each, with $s$ the current heap size (sift-up $\le\log_2 s$, sift-down $\le 2\log_2 s$). Since $\log$ is concave, the mean of $\log_2 s$ is at most $\log_2\bar w$, so
-\[ T_{A,\mathrm{heap}} \le a_0 + a_1 V + a_2 E + a_3\,V\log_2 \bar w . \]
-The log is of $\bar w$, not of $V$: a chain-like DAG ($\bar w\approx1$) pays almost nothing, a wide DAG pays more.
+\paragraph{1. Structure A and static baselines.}
+Both Kahn modes scan $E$ edges to build in-degrees and $E$ again when
+removing ready vertices. Queue Kahn takes $\Theta(V+E)$. For heap Kahn let
+$H=\sum_j\log s_j$, where $s_j$ is the heap size after push or before pop.
+Each sift costs at most $O(1+\log s_j)$, so the bound is
+$O(V+E+H)\subseteq O(E+V\log(1+V))$. DFS colors and finishes each vertex
+and scans each edge once, so it takes $\Theta(V+E)$. On a successful A
+insertion, the schedule uses forward and backward edge passes, vertex slack
+calculation, and critical-path construction with at most one extra scan of
+each outgoing list on that path. This phase is $\Theta(V+E)$.
 
-\paragraph{2. Structure B (iterative DFS).} Each vertex is pushed once (white$\to$grey) and popped once (grey$\to$black); a per-vertex next-edge pointer makes each edge examined exactly once: $T_B = b_0+b_1V+b_2E$. Same operation counts as A, so any gap comes from memory behaviour: DFS touches colour, pointer and stack arrays per step. Memory model: $T=c_{\mathrm{op}}\cdot\mathrm{ops}+c_{\mathrm{miss}}\cdot\mathrm{misses}$, with a knee expected when the working set (about $4V$ for the order, $4V$ for counters, $4E$ for adjacency bytes) exceeds the L2 size of the test machine.
+\paragraph{2. B ordering on insertion.}
+Let $D=\min(d_{\rm out}(u),d_{\rm in}(v))$ before adding a fresh edge
+$u\to v$. A duplicate check scans the shorter adjacency list. Storage uses
+amortized vector append, with a further duplicate check. If $u$ already
+precedes $v$, there is no search or reorder. Otherwise Pearce--Kelly searches
+forward from $v$ and backward from $u$ within the current order interval.
+It rejects a cycle if the forward search reaches $u$. On success let $k$
+be vertices visited in both searches and $e$ the adjacency entries examined,
+including entries whose endpoints fall outside the interval. The two sets
+are sorted by old position, their combined slots are sorted, and backward
+vertices are placed before forward vertices. The accepted-update bound is
+$O(1+D+k+e+k\log k)$, with $k=e=0$ when the order already agrees.
 
-\paragraph{3. Full recomputation.} After each insertion, rerun A on the current graph: $T_{\mathrm{full}}=a_0+a_1V+a_2E_i$.
+\paragraph{3. B critical-path propagation and the indexed heap.}
+An accepted edge insertion or deletion seeds the head of the edge. A
+duration edit seeds the edited vertex. The min-heap pops tasks by current
+topological position, with epoch marks admitting each task at most once per
+update. Each queued predecessor has a smaller position than its successors.
+Inductively, when a vertex is popped, changed predecessors have already
+settled. A pop scans all incoming edges and refreshes earliest finish
+$\mathrm{EF}(v)=w(v)+\max(0,\max_{u\to v}\mathrm{EF}(u))$ and its chosen
+predecessor. Even if EF ties its former value, the predecessor is repaired.
+A changed EF triggers an indexed-heap key update and scans outgoing edges
+to enqueue successors. Let $P$ be pops, $S$ all incoming and outgoing
+entries examined, $h$ peak propagation-heap size, and $U$ changed EF
+values. There are exactly $P$ pushes and $P$ pops and $U\le P$ key updates.
+The propagation cost is
+\[
+O\bigl(P+S+P\log(1+h)+U\log(1+V)\bigr),\qquad h\le P.
+\]
+The bound covers increasing and decreasing keys. An epoch wrap clears marks
+in $O(V)$. The propagation heap can use $O(h)$ temporary storage.
 
-\paragraph{4. Incremental maintenance (Pearce--Kelly).} If $\mathrm{ord}(u)<\mathrm{ord}(v)$ only the duplicate-edge scan of $u$'s out-list is paid, $c_0$. Otherwise the forward and backward searches visit $k$ vertices and scan $e$ edges, then the two sets and their pooled positions are sorted ($\le k\log_2 k$) and positions reassigned:
-\[ T_{\mathrm{inc}} = c_0 + \mathbb 1[\mathrm{ord}(u)>\mathrm{ord}(v)]\,\bigl(c_1 k + c_2 e + c_3 k\log_2 k\bigr). \]
-Because $\delta F\cup\delta B$ lies inside the window, $k\le \mathrm{ord}(u)-\mathrm{ord}(v)+1\le V$. Mean cost per insertion: $I = c_0 + c_1\bar k + c_2\bar e + c_3\,\overline{k\log_2 k}$. Worst case (adversary, D6): $k=\Theta(V)$ every time, so $I=\Theta(V\log V)$, above $T_{\mathrm{full}}=\Theta(V+E)$ whenever $c_1+c_3\log_2V > a_1 + a_2E/V$.
+The global indexed max-heap stores every task. Its inverse index maps task
+id to heap slot in $O(1)$ and is repaired on every move. A key change at
+known slot moves at most the heap height $\lfloor\log V\rfloor$, going up
+for an increase and down for a decrease. Push, pop, update and removal
+are $O(\log(1+V))$ (amortized for vector growth), max and key lookup are
+$O(1)$, and storage is $\Theta(V)$. B maintains EF, predecessor links and
+maximum EF before update return. A length query reads the maintained top
+in $O(1)$ and a path query assembles $L$ maintained links in $O(L)$.
+The separately exposed latest-start and slack queries each take $O(V+E)$
+in B. Both production top-$k$ queries sort all vertices in $O(V\log V)$.
 
-\paragraph{5. Crossover.} Two framings; both are reported.
-\emph{Per-insertion} (recompute after every edge, as the oracle does): incremental wins iff $I< T_{\mathrm{full}}$, i.e. iff $\bar k$ is below $k^\ast\approx (a_1V+a_2E)/c_1$, a constant fraction of the graph.
-\emph{Batch} ($m$ insertions applied incrementally versus one recomputation at the end, on $E+m$ edges): recomputation is cheaper iff $a_0+a_1V+a_2(E+m) < m\,I$, i.e.
-\[ m > m^\ast=\frac{a_0+a_1V+a_2E}{I-a_2}\;\;\approx\;\frac{T_{\mathrm{full}}(V,E)}{I}\quad (m\ll E,\ I>a_2). \]
-If $I\le a_2$ the incremental method wins for every $m$. Since $T_{\mathrm{full}}$ is linear in $V$, $m^\ast$ grows with $V$ exactly when $\bar k$ grows slower than $V+E$.
+\paragraph{4. Individually fitted timing coefficients.}
+The chronological Task~4 CSVs supply times. An untimed replay recovers
+$D,P,S,U$ and static $H$ from the same realized workload. For B,
+$U=\Delta\texttt{heap\_ops}-2P$ and $S=\Delta\texttt{edge\_scan}-e$.
+A crossed sweep varies size (2,000, 8,000, 32,000), target edge density
+($E/V=1,4,12$) and skew ($0,1.5$), so the fit can separate $V$ and $E$.
+Each sweep cell uses three seeds. Nonnegative least squares fits per-row
+elapsed ns with an intercept. WAPE is total absolute holdout error divided
+by total measured holdout time. The table gives each term in the exact order
+of its coefficients. \texttt{model.json} retains full precision.
+\begin{center}
+\small
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Model & Terms & Coefficients (ns per unit) & WAPE \\
+\midrule
+A static queue & $1,V,2E$ & $0,26.590,0.601$ & $22.2\%$ \\
+A static heap & $1,V,2E,H$ & $0,50.936,0.436,0$ & $14.5\%$ \\
+Static DFS & $1,V,E$ & $0,24.510,1.989$ & $34.8\%$ \\
+A update ordering & $1,V,E,V\log V$ & $0,0,0.865,3.288$ & $2.7\%$ \\
+A scheduling & $1,V,E$ & $0,34.277,3.691$ & $3.7\%$ \\
+B update ordering & $1,D,k,e,k\log k$ & $866.925,50.703,0,36.899,0$ & $31.6\%$ \\
+B scheduling & $1,P,S,P\log P,U\log V$ & $481.059,91.181,1.549,15.989,0$ & $79.5\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Zero estimates are coefficients on the nonnegativity boundary. Heap width,
+region sorting, and key-update depth may covary with other features; the
+phase regressions do not resolve their separate contributions here.
+The high B scheduling WAPE limits per-insertion estimates. A controlled run
+of the production indexed heap alternates promotions and demotions through
+a known depth $d$. Its independent fit is
+$T_{\rm key}(d)=5.690+3.446\,d$ ns
+per key change for this workload. Its intercept is the depth-zero mean.
+The fitted slope averages across all nonzero depths. It characterizes controlled sifts and
+does not replace the end-to-end scheduling term.
 
-\paragraph{6. Falsifiable predictions (committed before measuring).}
-\begin{enumerate}
-\item \textbf{Exact counters.} Kahn queue and DFS: vertices $=V$, edges scanned $=E$. Kahn heap: pushes $=$ pops $=V$. Any other value is a bug or a flaw in the model.
-\item \textbf{Heap vs queue.} Same $V,E$ operations, extra $\Theta(V\log\bar w)$ comparisons: $T_{A,\mathrm{heap}}>T_A$ at every skew level, with heap comparisons per pop $\le 3\log_2\bar w+O(1)$.
-\item \textbf{A vs B.} Same operation counts, so times differ by a constant factor ($0.5\times$ to $2\times$); no change of growth rate with $V$.
-\item \textbf{Skew.} With $V,E$ fixed, op counts are flat in the skew exponent. Time of A (queue) and B should be non-increasing as skew grows, because hub in-degree counters stay in L1/L2 cache. Increase would falsify the cache explanation.
-\item \textbf{Random insertions.} At most half of random insertions violate the current order (pairs already comparable in the DAG never do). $\bar k$ grows sublinearly in $V$ (log--log slope $<1$), so $m^\ast$ increases with $V$ and per-insertion speedup $T_{\mathrm{full}}/I$ exceeds 1 for $V\ge10^3$.
-\item \textbf{Adversarial insertions.} For the Adversary's sequence $k_i=\Theta(V)$ and $I>T_{\mathrm{full}}$ for large $V$: recomputation wins.
-\end{enumerate}
+\paragraph{5. Revised crossover model.}
+The complete per-insertion comparison uses $A=A_{\rm order}+A_{\rm cp}$
+and $I=B_{\rm order}+B_{\rm cp}$. An order-only comparison uses the two
+order terms. For a batch with deferrable queries, assuming average
+incremental work $I$ stays constant and one full recompute costs
+$A(V,E)+b_E m$, the modeled equality is
+$m^*=A(V,E)/(I-b_E)$ for $I>b_E$. Above $m^*$ the single recomputation
+is modeled cheaper. If $I\le b_E$, this model has no finite crossover.
+The comparison treats edge ingestion as common and uses the A update
+phase as a proxy for a single recomputation. It assumes the batch is known
+acyclic. For $V=10^3,10^4,10^5$ and initial $E=4V$, fitted thresholds
+are approximately $23,109,375$ order-only or $34,175,655$ complete
+updates. These are conditional projections. Task~4 measures eager per-edge
+updates, so it does not independently validate batch thresholds.
 
-\paragraph{Where used.} \texttt{bench/bench\_main.cpp} (\texttt{exp\_skew}, \texttt{exp\_incr}) records every counter above and $k_i,e_i$ per insertion; \texttt{bench/plot.py} draws predicted vs measured curves and \texttt{results/figures/crossover.csv}; \texttt{REPORT.md} \S9 states the same model.
+\paragraph{6. Prior predictions, revisions and Task~4 evidence.}
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.20\linewidth}p{0.32\linewidth}p{0.39\linewidth}@{}}
+\toprule
+Original prediction & Revised claim & Evidence \\
+\midrule
+1. Exact counters & Both Kahn modes inspect $2E$ edges. Static DFS inspects $E$. & Original Kahn edge prediction fails. Revised counts match all 75 rows. Heap records $2V$ combined pushes and pops. \\
+2. Heap slower than queue & Heap costs more in the measured static workload. & Supported in 25/25 paired Task~4 runs. Width-based comparison-count bound was not measured. \\
+3. A vs B within a factor of two & Compare queue Kahn to static DFS only. & Ratios DFS/queue are 0.790--1.467 on Task~4 pairs. Task~4 has one static size and cannot establish equal growth rates. \\
+4. Timing decreases with skew & Counts stay flat at fixed $V,E$. Runtime and locality are empirical. & Counts hold. DFS mean falls monotonically. Queue mean goes from 3.762 to 4.050 ms at the first step, so the joint timing prediction fails. Cache misses were unmeasured. \\
+5. Random insertions & Region growth and speedup are workload-specific. & Reorder rates 18.56--25.42\%; fitted log--log slope 0.679 across three mean region sizes. Ordering-only and complete incremental updates win at all measured sizes. Batch threshold untested. \\
+6. Adversarial recompute wins & Dense searches and sorting can exceed recompute cost, depending on $k,e,P,S,U$ and vertex labels. & Untested. A theoretical worst-case bound does not imply that every insertion or the given satellite order realizes it. \\
+\bottomrule
+\end{tabular}
+\end{center}
 
-\paragraph{Sources.} Kahn (1962); Tarjan (1976); Pearce and Kelly (2006); CLRS 3rd ed. \S22.3--22.4.
+\paragraph{Reproduction.}
+The repository's \texttt{REPORT.md} lists the raw measurements, feature
+replay, fitting commands, size-by-size comparisons, and audit evidence.
 
-\paragraph{Status.} The six predictions above are \emph{untested}. The only runs so far used stand-in backends and tiny inputs for software checks; they are not experimental results and neither confirm nor refute any prediction. All constants $a_j,b_j,c_j$ remain to be calibrated.
 \end{document}

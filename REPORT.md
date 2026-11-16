@@ -1,193 +1,78 @@
-> Current engineering correction: the material below is an unfinished historical model, not verified performance results. The legacy bench/backend.hpp is still stand-in and must not supply report data. The new bin/real_updates calls actual A/B adapters; scripts/run_all.sh collects smoke data only under results/smoke. Counters remain enabled, so these are not counter-free timings. No prior-prediction/model-freeze claim is made.
->
-> Actual costs: A uses custom-heap Kahn (O(E+V log V)) and full scheduling passes; B criticalLen scans EF in O(V), criticalPath costs O(V+L), and both top-k methods sort in O(V log V). The indexed-max-heap/c13 claims below are unimplemented historical assumptions and must be replaced before final analysis. Shared production CP engine claims also require revision: A and B currently maintain their own scheduling logic. Final report/template, calibrated predictions, larger declared experiments and owner-reviewed derivations remain unfinished.
+# Build ordering and critical paths
 
-# Predicted Cost Models: Build Ordering and Critical Paths
+Structure A uses Kahn with a minimum-ID heap for production edge updates and recomputes its critical-path schedule. Structure B uses **Pearce–Kelly** for incremental topological ordering and propagates critical-path changes. Its static DFS initializer is also timed as an independent baseline.
 
-## 1. Model and assumptions
+[D5](docs/derivations/D5_250004008.tex) contains the derivation. The repository preserves [original D5](docs/derivations/D5_original.tex) verbatim from commit `b405bd5` (12 November 2026) and the [original analysis report](docs/derivations/REPORT_original.md). The revised predictions follow Task 4. The seed 20260932 holdout was excluded from the numerical fits.
 
-Build tasks are vertices in a directed acyclic graph (DAG). An edge `u -> v` means that task `u` must finish before task `v` starts. Each task has a nonnegative duration `w(v)`. The graph is stored as adjacency lists in both directions (`out(v)` and `in(v)`), shared by both structures (`DiGraph`, see `INTERFACE.md`).
+## Cost models
 
-Cost model conventions:
+| Operation | Structure A | Structure B |
+|---|---|---|
+| Ordering for a fresh insertion | Heap Kahn scans all edges twice and pushes and pops each task once. Cost is `O(V + E + H)`, where `H` sums the log of the heap size at each push or pop. | With the order already valid, only graph checks and storage are needed. An order violation adds two bounded searches and sorts affected vertices and slots. Cost is `O(1 + D + k + e + k log k)`. |
+| Eager scheduling for an accepted update | `Θ(V + E)` for the forward and backward passes, slack, and construction of a critical path. | `O(P + S + P log(1 + h) + U log(1 + V))`. A position-keyed min-heap processes each queued task once. A separate indexed max-heap updates exactly the `U` changed finish times. |
+| Critical length and path queries | `O(1)` for the cached length, `O(L)` to copy the cached path. | `O(1)` to read the maintained maximum, `O(L)` to assemble the path from maintained predecessor links. |
+| Top-k query | `O(V log V)` to sort. | `O(V log V)` to sort. |
 
-- Every time is written as a sum of terms with unknown machine constants `c_i`. The constants are fitted from measurements later; they are never chosen to make a prediction fit.
-- Vertex access, `ef(v)` access and `ord(v)` access are constant time. Edge existence and removal are **not** constant time: they scan an adjacency list (see the degree terms below).
-- Logarithms are base 2.
-- A cycle-producing insertion is rejected and changes nothing; the work done to detect the cycle is counted.
-- Query costs are listed separately in section 5 and are not part of the per-update costs.
+`D` is the shorter of the source out-list and destination in-list before insertion. `k` and `e` are the vertices visited and adjacency entries scanned by Pearce–Kelly. `P` is the number of propagation pops, `S` the adjacency entries scanned by propagation, `h` its peak queue size, and `U` the number of changed earliest-finish values. `L` is the critical path length in vertices. A popped task refreshes its best predecessor even when its finish time is unchanged. On deletion or a shorter duration, the indexed heap can sift down. Its inverse map finds a task's heap slot in constant time and is repaired at every move. Each key change traverses at most the heap height and the heap uses `Θ(V)` space. B's latest-start and slack queries each run a separate `O(V + E)` pass.
 
-### Parameters
+## Task 4 calibration
 
-| Parameter             | Meaning                                                                                                                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- | --- | ---------------------------------------------------- |
-| `V`, `E`              | Number of tasks and dependencies in the whole graph.                                                                                                                                                                         |
-| `w(v)`                | Duration of task `v`.                                                                                                                                                                                                        |
-| `ef(v)`               | Earliest finish time: `w(v) + max(0, max over predecessors p of ef(p))`.                                                                                                                                                     |
-| `d_out(v)`, `d_in(v)` | Out-degree and in-degree. `sum d_out = sum d_in = E`.                                                                                                                                                                        |
-| `ord(x)`              | Position of `x` in the maintained topological order (Structure B).                                                                                                                                                           |
-| `F`, `Bk`             | For an order-violating insertion `(u, v)` (`ord(u) > ord(v)`): the forward set (vertices reached from `v` with `ord <= ord(u)`) and the backward set (vertices that reach `u` with `ord >= ord(v)`) visited by Pearce-Kelly. |
-| `delta_V`             | `                                                                                                                                                                                                                            | F   | +   | Bk  | `: vertices visited by the topological-order search. |
-| `delta_E`             | Edges scanned by that search (out-edges of `F`, in-edges of `Bk`).                                                                                                                                                           |
-| `sigma_V`             | Vertices processed (popped) by critical-path propagation after an update.                                                                                                                                                    |
-| `sigma_E`             | In-edges and out-edges scanned while processing those vertices.                                                                                                                                                              |
-| `L`                   | Number of vertices on the reported critical path.                                                                                                                                                                            |
-| `K`                   | Number of updates in a batch.                                                                                                                                                                                                |
+Metric 1 measures static ordering kernels or edge insertion with only ordering maintenance. Metric 2 times ordering and eager critical-path maintenance in the same operation, with an internal timestamp marking the phase boundary. Each fit uses the matching Task 4 timings. Update-phase models use the Metric 2 component times so comparisons add up within an operation. Task 4 used five consecutive seeds starting at 20260928. The static experiment measured five skews at 100,000 tasks and 400,000 edges. The incremental experiment replayed 1,000 insertions per seed at 1,000, 10,000, and 100,000 tasks. The timings include production counters and clock reads.
 
-`delta_*` describe the order-maintenance region and `sigma_*` the critical-path region. They are different sets: a small reorder can still change finish times far downstream, and an insertion that respects the order has `delta_V = 0` but may still have a large `sigma_V`. These four quantities map to the counters `vertices_visited`, `edges_scanned` and `cp_vertices_updated` of `INTERFACE.md` section 7, so they can be measured and compared with the model.
+The [raw Task 4 measurements](results/task4/) are bundled. [The replay collector](bench/calibration_features.cpp) reconstructs the same graph and edge stream, validates the Task 4 Pearce–Kelly counters against production counter differences, and recovers heap occupancy, lookup degree, and propagation counters. A separate measured sweep crosses 2,000, 8,000 and 32,000 tasks with target `E/V` ratios of 1, 4 and 12, skew 0 and 1.5, and three seeds per cell. Task 4's fixed static size and density alone cannot separate vertex and edge coefficients.
 
-Two terms appear in every insertion, for both structures:
+[The fitter](bench/calibrate.py) uses nonnegative least squares, normalizes columns for numerical conditioning, and reports [full-precision coefficients and diagnostics](results/calibration/model.json). Static models each used 20 Task 4 rows and 54 sweep rows for training, then five Task 4 rows for validation. Update models each used 12,000 Task 4 rows and 2,160 sweep rows for training, then 3,000 Task 4 rows for validation. WAPE divides total absolute holdout error by total measured holdout time. Coefficients are machine-specific ns per indicated feature unit.
 
-```text
-T_dup(u, v) = c0 * min(d_out(u), d_in(v))        (duplicate-edge check)
-T_rem(u, v) = c0' * (d_out(u) + d_in(v))         (edge removal, swap-and-pop)
+| Model | Individual coefficients in feature order | Holdout WAPE |
+|---|---|---:|
+| A static queue | intercept 0, `V` 26.590, `2E` 0.601 | 22.2% |
+| A static heap | intercept 0, `V` 50.936, `2E` 0.436, `H` 0 | 14.5% |
+| Static DFS | intercept 0, `V` 24.510, `E` 1.989 | 34.8% |
+| A update ordering | intercept 0, `V` 0, `E` 0.865, `V log V` 3.288 | 2.7% |
+| A scheduling | intercept 0, `V` 34.277, `E` 3.691 | 3.7% |
+| B update ordering | intercept 866.925, `D` 50.703, `k` 0, `e` 36.899, `k log k` 0 | 31.6% |
+| B scheduling | intercept 481.059, `P` 91.181, `S` 1.549, `P log P` 15.989, `U log V` 0 | 79.5% |
+| B indexed-heap key update, controlled | intercept 5.690, levels traversed 3.446 | mean absolute error 9.458 ns |
+
+A zero is a fitted boundary value. Covariation and unmeasured variation in locality and sift depth limit attribution. The B scheduling fit has high per-update error. It cannot separately resolve a coefficient for the upper-bound proxy `U log V`. The controlled heap fit exercises the production indexed heap in 49 batches of 400,000 alternating key increases/decreases through known depths 0 to 18. The intercept is the measured depth-zero mean. The slope fits the remaining cost across the measured depths. Mean cost grows from 31.8 ns at depth 12 to 89.7 ns at depth 18. The fitted slope averages across these depths. B's end-to-end phase uses varied depths and includes graph propagation.
+
+## Original predictions and measured support
+
+| Original | Revised prediction | Task 4 evidence |
+|---|---|---|
+| P1. Queue Kahn and DFS each scan `E` edges. Heap has `V` pushes and pops. | Production Kahn scans `2E`, DFS scans `E`, both visit `V`, and heap Kahn records `2V` combined heap operations. | **Revised prediction supported** in all 75 rows. The original Kahn edge-count prediction fails. The heap counter combines pushes and pops. |
+| P2. Heap Kahn is slower than queue Kahn at every skew. | Extra heap work should increase runtime for this static workload. | **Supported** in all 25 paired runs. The separate comparison-count bound was untested. |
+| P3. A vs B stays within 0.5×–2× and has the same growth rate. | Compare queue Kahn with static DFS at matched sizes. Compare production A with Pearce–Kelly separately. | **Partially supported.** Matched DFS/queue ratios range 0.790–1.467. Task 4's static comparison has one graph size. |
+| P4. With fixed `V,E`, counts are flat and both static queue and DFS times decline with skew. | Counts are flat at fixed graph size. Runtime can vary with adjacency locality. | **Timing prediction fails.** Queue mean rises from 3.762 to 4.050 ms at the first skew step. DFS mean declines. The counter claim holds and cache misses were unmeasured. |
+| P5. At most half of random insertions reorder, mean affected size grows sublinearly, and incremental maintenance wins. | The size and speed trends should hold on the sampled random DAG workload. | **Supported for the measured range.** Reorders were 18.56%, 24.18%, and 25.42%. Mean `k` was 3.480, 18.352, and 79.445, giving a log–log slope of 0.679. A/B mean ordering-only speedups were 69.4×, 189.0×, and 397.4×. Complete-update speedups were 77.6×, 206.0×, and 636.0×. |
+| P6. The adversarial sequence makes recomputation cheaper. | The comparison depends on actual affected work, the initial order, and propagation. A worst-case bound is an envelope. | **Untested.** Task 4 used random rank-consistent insertions. |
+
+### Revised per-update and batch predictions
+
+For per-edge comparisons, sum the ordering and critical-path phase estimates for each backend. The conditional ordering-only and complete batch projections compare `m I` to `A(V,E) + b_E m`, with `I` the mean modeled B cost, `b_E` A's fitted marginal edge coefficient, and initial `E = 4V`. The threshold is `A(V,E)/(I-b_E)` when `I>b_E`. This treats edge ingestion as common and uses the A measured update phase as a full-recompute proxy. It assumes known acyclic batches, a stable mean affected-region cost, and deferrable queries. The measured holdout ratios below use partitioned Metric 2 timings. The predictions use the holdout graph and replayed work counters but do not use its timing measurements to fit coefficients.
+
+| Tasks | Predicted order phase speedup | Measured holdout | Predicted complete speedup | Measured holdout | Batch threshold ordering | Batch threshold complete |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 23.3× | 90.9× | 33.7× | 85.8× | 23.3 | 33.7 |
+| 10,000 | 109.3× | 130.1× | 174.8× | 170.5× | 109.3 | 174.9 |
+| 100,000 | 375.4× | 332.5× | 654.5× | 579.4× | 375.4 | 654.7 |
+
+The fits predict the observed winner at each size. The smallest case shows a substantial quantitative miss. The conditional batch threshold increases with size. Neither run measured batch ingestion followed by one recomputation.
+
+## Reproduction
+
+```sh
+make integration-test
+make bench
+mkdir -p results/final
+bin/bench --out results/final
+python3 bench/summarize.py results/final
+
+make -C bench calibration
+mkdir -p results/calibration
+bin/calibration_features results/task4 results/calibration
+bin/calibration_features --heap results/calibration
+python3 bench/calibrate.py results/calibration > results/calibration/model.json
 ```
 
-## 2. Structure A: static recomputation
-
-Structure A recomputes the topological order and the critical-path values from scratch. Design decisions that the model depends on.
-
-- An accepted or rejected edge insertion and every edge deletion trigger a full Kahn pass, and every accepted insertion or deletion also triggers a full critical-path pass.
-- A duration change leaves the order valid, so it triggers only the critical-path pass.
-- Adding an isolated task is `O(1)` amortised (it is appended to the order with `ef = w`).
-- Structure A uses the plain dynamic-programming critical path with **no heap**.
-
-Note on fairness: after a deletion the old order is still valid, so recomputing it is unnecessary work. Structure A is deliberately the naive baseline "recompute everything", and the report must say so when it presents deletion results.
-
-### Topological sort
-
-Kahn's algorithm visits each vertex once and scans each out-list once. DFS-based sorting has the same bound.
-
-```text
-T_topo(V, E) = c1 * V + c2 * E = Theta(V + E)
-```
-
-### Critical-path analysis
-
-Given a topological order, one pass over the vertices computes `ef(v)` by scanning the in-edges of each vertex, stores the best predecessor, and records the maximum.
-
-```text
-T_critical(V, E) = c3 * V + c4 * E = Theta(V + E)
-```
-
-### Per-update cost
-
-```text
-edge insertion, accepted : T_dup + T_topo + T_critical
-edge insertion, rejected : T_dup + (at most) T_topo          (Kahn stops short, then rollback is O(1))
-edge deletion            : T_rem + T_topo + T_critical
-duration change          : T_critical
-```
-
-### Batch of K updates
-
-When the graph keeps roughly the same size:
-
-```text
-T_static_total = K_ins_ok * (T_dup + T_topo + T_critical)
-               + K_ins_rej * (T_dup + T_topo)
-               + K_del * (T_rem + T_topo + T_critical)
-               + K_dur * T_critical
-```
-
-When the size changes materially, sum the per-update costs with the actual `V_i`, `E_i`.
-
-## 3. Structure B: incremental order and incremental critical path
-
-Structure B maintains `ord` with the Pearce-Kelly algorithm and maintains `ef` incrementally. It uses two heaps (both our own `BinaryHeap`):
-
-1. a **min-heap keyed by `ord`** to propagate changed `ef` values in topological order, so each vertex is processed once per update;
-2. an **indexed max-heap keyed by `ef(v)`** over all `V` vertices, with an update-key operation, so that `critical_length()` is the top of the heap and `top_k_critical` can be answered without scanning every vertex.
-
-### Insertion that respects the order
-
-If `ord(u) < ord(v)` the order stays valid and no search is needed:
-
-```text
-T_order_ok = T_dup + c6                                            (c6 = O(1))
-```
-
-### Insertion that violates the order
-
-If `ord(u) > ord(v)`, Pearce-Kelly searches forward from `v` and backward from `u` inside the affected window. If `u` is reached from `v`, the insertion is rejected as a cycle. Otherwise the two sets are sorted by old position and reassigned to their pooled positions.
-
-```text
-T_order_viol(delta_V, delta_E) = T_dup + c7 * delta_V + c8 * delta_E + c9 * delta_V * log(delta_V)
-```
-
-A rejected (cycle) insertion costs at most the two search terms and no reordering, and changes nothing.
-
-### Critical-path propagation
-
-After any accepted update, propagation is seeded at the vertex whose `ef` may change: the head `v` of an inserted or deleted edge, or the vertex whose duration changed. Pop the smallest `ord`, recompute `ef(x) = w(x) + max(0, max over in-neighbours)`, and if it changed, update the max-heap and push the out-neighbours. Because vertices leave in topological order, each is processed at most once.
-
-```text
-T_critical_inc(sigma_V, sigma_E) =
-      c10 * sigma_V + c11 * sigma_E               (recomputing ef, scanning incident edges)
-    + c12 * sigma_V * log(sigma_V)                (propagation min-heap)
-    + c13 * sigma_V * log(V)                      (update-key on the max-heap of all V vertices)
-```
-
-The last term is an upper bound: only vertices whose `ef` actually changed update the max-heap. It uses `log(V)` and not `log(sigma_V)` because that heap holds every vertex.
-
-### Per-update cost
-
-```text
-insertion, order respected : T_order_ok + T_critical_inc
-insertion, order violated  : T_order_viol + T_critical_inc
-insertion, rejected        : T_dup + c7 * delta_V + c8 * delta_E
-edge deletion              : T_rem + T_critical_inc          (the old order stays valid, no reorder)
-duration change            : T_critical_inc
-add isolated task          : O(log V) (one insertion into the max-heap)
-```
-
-After a deletion, finish times can only decrease, and a vertex's new value needs all its in-neighbours, so `sigma_E` counts in-edges as well as out-edges. The insertion bounds must not be quoted as a deletion bound.
-
-### Batch of K updates
-
-```text
-T_inc_total = sum over the K updates of the matching per-update cost above
-```
-
-## 4. Crossover prediction
-
-For one update, incremental maintenance wins when
-
-```text
-T_incremental < T_static, that is
-
-  c7*delta_V + c8*delta_E + c9*delta_V*log(delta_V)
-+ c10*sigma_V + c11*sigma_E + c12*sigma_V*log(sigma_V) + c13*sigma_V*log(V)
-  <  (c1 + c3) * V + (c2 + c4) * E
-```
-
-(the common `T_dup` or `T_rem` term appears on both sides and cancels). Ignoring constants and logarithms this reads `delta + sigma << V + E`, and the rough speedup is
-
-```text
-speedup ~ (V + E) / (delta_V + delta_E + sigma_V + sigma_E)
-```
-
-The cost of static recomputation does not depend on how large the affected region is, while the incremental cost grows with it, so the two curves cross:
-
-```text
-cost
-  ^
-  |  ------------------------------  Static recomputation: about (c1+c3)V + (c2+c4)E,
-  |                         /        flat in the affected size
-  |                       /
-  |                     /   <- Incremental: grows with delta + sigma
-  |        _____------/
-  |  _---""            crossover
-  +----------------------------------------------> affected size (delta + sigma)
-```
-
-The incremental curve starts above zero because of fixed bookkeeping (heap setup, duplicate check) and has an `n log n` term, so it may bend upward and cross the static line before the affected region equals the whole graph.
-
-## 5. Query costs (not included in the per-update costs above)
-
-| Query                | Structure A                                    | Structure B                                                   |
-| -------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| `critical_length()`  | `O(1)` (maximum stored by the pass)            | `O(1)` (top of the max-heap)                                  |
-| `earliest_finish(v)` | `O(1)`                                         | `O(1)`                                                        |
-| `topo_order()`       | `O(V)` (copy)                                  | `O(V)` (copy, built from `ord`)                               |
-| `critical_path()`    | `O(L)` (walk back through stored predecessors) | `O(L)`                                                        |
-| `top_k_critical(k)`  | `O(V log k)`                                   | `O(k log V)` (pop `k` from a copy of the heap, or equivalent) |
+The fit requires NumPy and SciPy. The bundled [calibration data](results/calibration/) permits reproducing the fit without rerunning timings. The [final audit](results/final/AUDIT.md) records the integration and repeated benchmark checks.

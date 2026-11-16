@@ -1,3 +1,7 @@
+> Current engineering correction: the material below is an unfinished historical model, not verified performance results. The legacy bench/backend.hpp is still stand-in and must not supply report data. The new bin/real_updates calls actual A/B adapters; scripts/run_all.sh collects smoke data only under results/smoke. Counters remain enabled, so these are not counter-free timings. No prior-prediction/model-freeze claim is made.
+>
+> Actual costs: A uses custom-heap Kahn (O(E+V log V)) and full scheduling passes; B criticalLen scans EF in O(V), criticalPath costs O(V+L), and both top-k methods sort in O(V log V). The indexed-max-heap/c13 claims below are unimplemented historical assumptions and must be replaced before final analysis. Shared production CP engine claims also require revision: A and B currently maintain their own scheduling logic. Final report/template, calibrated predictions, larger declared experiments and owner-reviewed derivations remain unfinished.
+
 # Predicted Cost Models: Build Ordering and Critical Paths
 
 ## 1. Model and assumptions

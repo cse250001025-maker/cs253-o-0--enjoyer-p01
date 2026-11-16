@@ -1,0 +1,67 @@
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_storage.cpp   -o bin/check_shared
+bin/check_shared
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic app/main.cpp app/protocol.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/run_ops
+cp bin/run_ops bin/app
+python3 tests/protocol_smoke.py bin/run_ops
+PASS CLI A/B/oracle
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_struct_b.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/test_struct_b
+bin/test_struct_b
+STRUCTURE B TESTS PASSED
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp   -o bin/test_oracle
+bin/test_oracle
+ALL ORACLE TESTS PASSED!
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/regression.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/regression
+bin/regression
+PASS project regressions: oracle, B order engine, 100000-target DFS/cycle
+bin/regression --check-reset
+PASS reset contract oracle
+PASS reset contract A
+PASS reset contract B
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/difftest.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/difftest
+bin/difftest --ops 1000 --seed 20260928
+PASS seed=20260928 operations=1024 backends=oracle,A,B mode=insertions; B incremental order engine checked
+bin/difftest --ops 1000 --seed 20260928 --mixed
+PASS seed=20260928 operations=1024 backends=oracle,A,B mode=mixed; B incremental order engine checked
+make -C bench smoke
+make[1]: Entering directory '/home/darshik/Lab-Projects/dsa_project/bench'
+bash ../tests/smoke_bench.sh
+ok   --help (exit 0)
+ok   non-numeric --n (exit 2)
+ok   --n 0 (exit 2)
+ok   --n 12x (trailing junk) (exit 2)
+ok   --reps 0 (exit 2)
+ok   --inserts 0 (exit 2)
+ok   --full-every 0 (was SIGFPE) (exit 2)
+ok   --sizes with empty entry (exit 2)
+ok   --sizes with non-number (exit 2)
+ok   negative --seed (exit 2)
+ok   seed beyond 64 bits (exit 2)
+ok   unknown --exp (exit 2)
+ok   unknown option (exit 2)
+ok   option missing its value (exit 2)
+ok   --inserts beyond the edges left (exit 2)
+ok   unwritable --out directory (exit 1)
+ok   a/skew.csv: every row has 16 fields
+ok   a/skew.csv: 40 rows (expected 40)
+ok   a/skew.csv: backend column says standin
+ok   a/incr.csv: every row has 14 fields
+ok   a/incr.csv: 80 rows (expected 80)
+ok   a/incr.csv: backend column says standin
+ok   nc/skew.csv: every row has 16 fields
+ok   nc/skew.csv: 40 rows (expected 40)
+ok   nc/skew.csv: backend column says standin
+ok   nc/incr.csv: every row has 14 fields
+ok   nc/incr.csv: 80 rows (expected 80)
+ok   nc/incr.csv: backend column says standin
+ok   skew seeds are base seed + rep (7, 8)
+ok   counted build records counters_on=1
+ok   skew operation counts match V, E, 2V, 2E exactly for all 40 rows
+ok   counter-free build: every counter column is 0 and counters_on=0
+ok   incr.csv: counted and counter-free builds agree on every non-timing column
+ok   skew.csv: two runs with seed 7 agree on every non-timing column
+ok   incr.csv: two runs with seed 7 agree on every non-timing column
+ok   incr seeds are base seed + rep (7, 8)
+ok   full_ns is timed exactly on every 5th step (else -1)
+SMOKE TESTS PASSED
+make[1]: Leaving directory '/home/darshik/Lab-Projects/dsa_project/bench'
+ALL ROOT TESTS PASSED

@@ -21,7 +21,7 @@ PROJECT_CPPFLAGS += -DHAVE_ORACLE
 BACKENDS += oracle/oracle.cpp
 endif
 HEADERS := $(wildcard include/*.hpp app/*.hpp src/structA/*.hpp src/structB/*.hpp oracle/*.hpp)
-all: app bench
+all: app bench real-bench
 app: bin/run_ops bin/app
 bin $(BUILD_TMP):
 	mkdir -p $@
@@ -73,3 +73,7 @@ FORCE:
 .PHONY: all app bench timing smoke bench-test struct-b-test shared-test protocol-test check oracle-test integration-test difftest test sanitize clean FORCE
 
 .PHONY: regression-test worker2-test
+
+real-bench: | bin $(BUILD_TMP)
+	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) bench/real_updates.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp $(B_ENGINE) $(LDFLAGS) $(LDLIBS) -o bin/real_updates
+.PHONY: real-bench

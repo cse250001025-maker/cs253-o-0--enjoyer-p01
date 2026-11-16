@@ -135,3 +135,9 @@ A has eager scheduling, queue/custom-heap Kahn kernels and counters-only reset. 
 Existing earliestFinish() naming is preserved; earliest_finish() forwards to it for compatibility. Shared graph storage keeps its existing implementation and ordinary error helper. The oracle's API mismatch and duplicate type shim are fixed. Oracle reset now clears counters only; root regressions check reset preservation for A/B/oracle. Integration tests create fresh graphs when they need empty state.
 
 The focused W2 suite and 5,000-update integration run pass; exact sanitizer results are in handoffs/evidence/worker2-import/. The maintained differential harness is now wired into root make test; only locally recorded operation counts are verified, not an automatic million-operation claim. Benchmark remains stand-in; no real performance-data claim. Path sums must fit signed int64. See handoffs/WORKER2_IMPORT.md for merge details and handoffs/WORKER2_REVIEW.md for the friend's original report (historical paths/results, not current commands).
+
+## Current reproduction entry point
+
+Run `./scripts/run_all.sh quick` for root correctness tests (1,000 updates per differential mode), actual A/B update benchmark smoke (five repetitions), CSV summaries and source/machine provenance. `full` increases correctness testing to 100,000 updates per mode; benchmark remains deliberately smoke-sized. Output is results/smoke/<mode>/. Any failure stops the script. This supersedes earlier statements that run_all.sh is empty.
+
+`make real-bench` builds bin/real_updates. Optional arguments are vertices, updates, repetitions, seed. It measures production updates with counters enabled and includes per-operation clock overhead. Setup, queries, validation and CSV writes are excluded. Legacy bin/bench and its plots remain explicitly stand-in; they do not establish real A/B performance. Final report experiments/model freeze are separate unfinished work.

@@ -1,9 +1,0 @@
-T 3
-T 2
-T 4
-E 0 1
-E 1 2
-E 2 0
-Q LEN
-Q PATH
-Q CHECK

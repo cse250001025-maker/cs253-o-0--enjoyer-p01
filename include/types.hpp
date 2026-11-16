@@ -4,28 +4,28 @@
 #include <cstdint>
 
 namespace bo {
-    typedef Weight int; // Tasks duration
-    typedef NodeId int; // dense vertex id, 0,..., v - 1
+    using Weight = std::int64_t; // Tasks duration
+    using NodeId = std::int32_t; // dense vertex id, 0,..., v - 1
 
-    enum class status {Ok, Duplicate, Invlaid, Cycle};
+    enum class status {Ok, Duplicate, Invalid, Cycle};
 
-    char* toString(status s)
+    inline const char* toString(status s)
     {
         switch(s){
-            case status::Ok: return "Ok";
+            case status::Ok: return "OK";
             case status::Duplicate: return "DUP";
             case status::Invalid: return "BAD";
             case status::Cycle: return "CYCLE";
         }
-        return "BAD"
+        return "BAD";
     }
 
     struct Counters {
-        int v_visited    = 0;  // ~ delta_V
-        int edge_scan = 0;  // ~ delta_E
-        int v_reordered  = 0;  // vertices whose topological position changed
-        int cp_v_updated = 0;  // vertices whose ef was recomputed
-        int heap_ops = 0;  // push + pop + update-key on BinaryHeap
+        std::uint64_t v_visited    = 0;  // ~ delta_V
+        std::uint64_t edge_scan = 0;  // ~ delta_E
+        std::uint64_t v_reordered  = 0;  // vertices whose topological position changed
+        std::uint64_t cp_v_updated = 0;  // vertices whose ef was recomputed
+        std::uint64_t heap_ops = 0;  // push + pop + update-key on BinaryHeap
     };
 }
 

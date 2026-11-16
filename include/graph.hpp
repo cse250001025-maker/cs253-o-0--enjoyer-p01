@@ -22,10 +22,24 @@ namespace bo {
             }
 
 
+            static void eraseOne(std::vector<NodeId>& a, NodeId v) {
+                for (std::size_t i = 0; i < a.size(); ++i) {
+                    if (a[i] == v) {
+                        a[i] = a.back();
+                        a.pop_back();
+                        return;
+                    }
+                }
+            }
+
         public:
-            bool valid(NodeId v)
+            const std::vector<NodeId>& outNeighbours(NodeId v) const { return out.at(v); }
+            const std::vector<NodeId>& inNeighbours(NodeId v) const { return in.at(v); }
+            Weight getWeight(NodeId v) const { return W.at(v); }
+
+            bool valid(NodeId v) const
             {
-                return v >= 0 && v < std::ssize(W);
+                return v >= 0 && static_cast<std::size_t>(v) < W.size();
             }
 
             NodeId addVertex(Weight w)
@@ -37,7 +51,7 @@ namespace bo {
                 return (W.size() - 1);
             }
 
-            bool hasEdge(NodeId u, NodeId v)
+            bool hasEdge(NodeId u, NodeId v) const
             {
                 if (!valid(u) || !valid(v)) return 0;
                 auto& o = out[u];
@@ -50,49 +64,51 @@ namespace bo {
                 return 0;
             }
 
-            status addEdge(NodeId u, NodeId, v)
+            status addEdge(NodeId u, NodeId v)
             {
                 if (!valid(u) || !valid(v) || u == v) return status::Invalid;
+                if (hasEdge(u, v)) return status::Duplicate;
                 out[u].push_back(v);
                 in[v].push_back(u);
                 ++edges;                
                 return status::Ok;
             }
 
-            status removeEdge(NodeId u, NodeId, v)
+            status removeEdge(NodeId u, NodeId v)
             {
                 if (!valid(u) || !valid(v) || !hasEdge(u,v)) return status::Invalid;
                 eraseOne(out[u], v);
                 eraseOne(in[v], u);
                 --edges;
-                return Status::Ok;
+                return status::Ok;
             }
 
             status setWeight(NodeId v, Weight w)
             {
-                if (!valid(v) || w < 0) return statu::Invalid;
+                if (!valid(v) || w < 0) return status::Invalid;
                 W[v] = w;
                 return status::Ok;
             }
-            int noVertices() { return (int)w.size(); }
-            int noEdges() { return edges; }
+            int noVertices() const { return static_cast<int>(W.size()); }
+            int noEdges() const { return edges; }
 
-            bool checkInavariants(std::string* why) {
-                // what the checkInavariants is doing is checking the validity of the constructed graph
+            bool checkInvariants(std::string* why) const {
+                // what the checkInvariants is doing is checking the validity of the constructed graph
 
                 // G1: Edge consistency	Every u → v in out[u] must also appear as u in in[v], and vice versa
                 // G2: No invalid edges	No self-loops or duplicate edges
                 // G3: Edge count consistency	Total outgoing edges and incoming edges must each equal edges
-                // G4: Valid weights	All task durations must be nonnegative                int sum_out = 0;
+                // G4: Valid weights	All task durations must be nonnegative
+                int sum_out = 0;
                 int sum_in = 0;
                 int tot_vx = noVertices();
 
                 for (int v = 0; v < tot_vx; ++v) {
-                    if (w[v] < 0) {
+                    if (W[v] < 0) {
                         return setError(why, "G4: negative weight at " + std::to_string(v));
                     }
                     int out_count = out[v].size();
-                    int in_count = inv[v].size();
+                    int in_count = in[v].size();
                     sum_out += out_count;
                     sum_in += in_count;
 
@@ -114,7 +130,7 @@ namespace bo {
 
                         // Ensure v appears in s's incoming edge list
                         bool found = 0;
-                        for (int k = 0; k < in[s].size(); ++k) {
+                        for (std::size_t k = 0; k < in[s].size(); ++k) {
                             if (in[s][k] == v) {
                                 found = 1;
                                 break;
@@ -134,7 +150,7 @@ namespace bo {
                         }
                         // Make sure that v must appear in the p's out adjacency list
                         bool found = 0;
-                        for (int k = 0; k < out[p].size(); ++k) {
+                        for (std::size_t k = 0; k < out[p].size(); ++k) {
                             if (out[p][k] == v) {
                                 found = 1;
                                 break;

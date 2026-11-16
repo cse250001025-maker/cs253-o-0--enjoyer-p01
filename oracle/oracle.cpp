@@ -296,7 +296,7 @@ Weight OracleGraph::earliest_finish(NodeId v) {
 
 Weight OracleGraph::criticalLen() { return critical_length_; }
 
-std::vector<NodeId> OracleGraph::critical_path() { return critical_path_; }
+std::vector<NodeId> OracleGraph::criticalPath() { return critical_path_; }
 
 std::vector<NodeId> OracleGraph::top_k_critical(int k) {
     std::vector<NodeId> ids(W_.size());

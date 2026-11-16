@@ -6,34 +6,6 @@
 #include <string>
 #include <vector>
 
-// Define project types safely per INTERFACE.md specifications without modifying include/types.hpp
-#ifndef ONCE
-#define ONCE
-namespace bo {
-    using Weight = int64_t;
-    using NodeId = int32_t;
-    enum class status { Ok, Duplicate, Invalid, Cycle, Invlaid = Invalid };
-
-    struct Counters {
-        int v_visited    = 0;
-        int edge_scan    = 0;
-        int v_reordered  = 0;
-        int cp_v_updated = 0;
-        int heap_ops     = 0;
-    };
-
-    inline const char* toString(status s) {
-        switch (s) {
-            case status::Ok: return "Ok";
-            case status::Duplicate: return "DUP";
-            case status::Invalid: return "BAD";
-            case status::Cycle: return "CYCLE";
-        }
-        return "BAD";
-    }
-}
-#endif
-
 #include "../include/buildGraph.hpp"
 
 namespace bo {
@@ -78,8 +50,8 @@ public:
     OracleGraph();
     ~OracleGraph() override = default;
 
-    char* name() override {
-        return const_cast<char*>("oracle");
+    const char* name() override {
+        return "oracle";
     }
 
     NodeId addTask(Weight w) override;
@@ -92,7 +64,7 @@ public:
     std::vector<NodeId> topo_order() override;
     Weight earliest_finish(NodeId v) override;
     Weight criticalLen() override;
-    std::vector<NodeId> critical_path() override;
+    std::vector<NodeId> criticalPath() override;
     std::vector<NodeId> top_k_critical(int k) override;
 
     Counters& counters() override {

@@ -3,7 +3,8 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PROJECT_CPPFLAGS := -Iinclude -Iapp -DHAVE_STRUCT_A
-export TMPDIR := $(abspath bin/tmp)
+BUILD_TMP := bin/tmp
+export TMPDIR := $(abspath $(BUILD_TMP))
 WITH_B ?= 1
 WITH_ORACLE ?= 1
 OPS ?= 100000
@@ -22,33 +23,34 @@ endif
 HEADERS := $(wildcard include/*.hpp app/*.hpp src/structA/*.hpp src/structB/*.hpp oracle/*.hpp)
 all: app bench
 app: bin/run_ops bin/app
-bin $(TMPDIR):
+bin $(BUILD_TMP):
 	mkdir -p $@
 # Always rebuild so backend/compiler switches cannot reuse an incompatible binary.
-bin/run_ops: app/main.cpp app/protocol.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(TMPDIR)
+bin/run_ops: app/main.cpp app/protocol.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) app/main.cpp app/protocol.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
 bin/app: bin/run_ops
 	cp $< $@
-bench: | $(TMPDIR)
+bench: | $(BUILD_TMP)
 	$(MAKE) -C bench all
-timing smoke: | $(TMPDIR)
+timing smoke: | $(BUILD_TMP)
 	$(MAKE) -C bench $@
-struct-b-test: | bin $(TMPDIR)
+struct-b-test: | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/test_struct_b.cpp $(B_ENGINE) $(LDFLAGS) $(LDLIBS) -o bin/test_struct_b
 	bin/test_struct_b
-shared-test: | bin $(TMPDIR)
+shared-test: | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/shared_storage.cpp $(LDFLAGS) $(LDLIBS) -o bin/check_shared
 	bin/check_shared
 protocol-test: app
 	python3 tests/protocol_smoke.py bin/run_ops
-oracle-test: | bin $(TMPDIR)
-	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp $(LDFLAGS) $(LDLIBS) -o bin/test_oracle
+bin/test_oracle: tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp $(HEADERS) FORCE | bin $(BUILD_TMP)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp $(LDFLAGS) $(LDLIBS) -o $@
+oracle-test: bin/test_oracle
 	bin/test_oracle
-regression-test: | bin $(TMPDIR)
+regression-test: | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/regression.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o bin/regression
 	bin/regression
 	bin/regression --check-reset
-bin/difftest: tests/difftest.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(TMPDIR)
+bin/difftest: tests/difftest.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(BUILD_TMP)
 	@test '$(WITH_B)' = 1 && test '$(WITH_ORACLE)' = 1 || { echo 'Full differential tests require WITH_B=1 WITH_ORACLE=1'; exit 1; }
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/difftest.cpp $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
 difftest: bin/difftest

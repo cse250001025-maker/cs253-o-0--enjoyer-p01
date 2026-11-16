@@ -1,11 +1,12 @@
-#include <cassert>
+#include <algorithm>
 #include <cstdio>
-#include <iostream>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../oracle/oracle.hpp"
+#include "../app/protocol.hpp"
 
 static int failures = 0;
 #define CHECK(cond)                                                     \
@@ -246,6 +247,120 @@ void test_duration_updates_and_rejections()
     CHECK(large->checkInvariants(nullptr));
 }
 
+void test_malformed_and_empty_graphs()
+{
+    std::vector<std::vector<bo::NodeId>> out, in;
+    std::vector<bo::NodeId> order{42}, cycle{42};
+    CHECK(bo::naive_topological_sort(0, out, in, order) && order.empty());
+    CHECK(bo::validate_topological_order(0, out, order));
+    CHECK(!bo::extract_simple_cycle(0, out, cycle) && cycle.empty());
+    CHECK(!bo::validate_simple_cycle(0, out, {}));
+    CHECK(!bo::naive_topological_sort(-1, out, in, order));
+    CHECK(!bo::validate_topological_order(-1, out, {}));
+    CHECK(!bo::extract_simple_cycle(-1, out, cycle));
+    CHECK(!bo::naive_topological_sort(1, out, in, order));
+    out = {{1}, {}};
+    CHECK(!bo::naive_topological_sort(2, out, in, order));
+    CHECK(!bo::validate_topological_order(2, out, {0}));
+    CHECK(!bo::validate_topological_order(2, out, {0, 2}));
+    in = {{}, {0}};
+    for (bo::NodeId invalid : {-1, 2}) {
+        out[0] = {invalid};
+        CHECK(!bo::naive_topological_sort(2, out, in, order));
+        CHECK(!bo::validate_topological_order(2, out, {0, 1}));
+        CHECK(!bo::extract_simple_cycle(2, out, cycle) && cycle.empty());
+    }
+}
+
+void test_long_chain_cycle()
+{
+    // Only DFS is run at capacity: the quadratic removal oracle belongs on
+    // small correctness graphs, not the 100,000-target capacity case.
+    constexpr int n = 100000;
+    std::vector<std::vector<bo::NodeId>> out(n);
+    for (int v = 0; v + 1 < n; ++v) out[v].push_back(v + 1);
+    std::vector<bo::NodeId> cycle{42};
+    CHECK(!bo::extract_simple_cycle(n, out, cycle) && cycle.empty());
+    out.back().push_back(n - 3);
+    CHECK(bo::extract_simple_cycle(n, out, cycle));
+    CHECK(bo::validate_simple_cycle(n, out, cycle));
+    CHECK(cycle.size() == 4);
+    for (bo::NodeId v : cycle) CHECK(v >= n - 3 && v < n);
+}
+
+void test_top_k_ties_and_path_validity()
+{
+    auto g = bo::make_oracle();
+    const std::vector<bo::Weight> weights{4, 4, 0, 2, 3};
+    const std::vector<std::vector<bo::NodeId>> out{{2}, {2}, {3}, {}, {}};
+    for (auto w : weights) g->addTask(w);
+    for (int u = 0; u < 5; ++u)
+        for (auto v : out[u]) CHECK(g->addEdge(u, v) == bo::status::Ok);
+    const std::vector<bo::Weight> expected_ef{4, 4, 4, 6, 3};
+    const std::vector<bo::Weight> ranked{6, 4, 4, 4, 3};
+    for (int v = 0; v < 5; ++v) CHECK(g->earliestFinish(v) == expected_ef[v]);
+    for (int k : {-1, 0, 1, 3, 5, 8}) {
+        auto ids = g->top_k_critical(k);
+        CHECK(ids.size() == static_cast<size_t>(std::min(5, std::max(0, k))));
+        std::vector<bool> seen(5, false);
+        for (size_t i = 0; i < ids.size(); ++i) {
+            auto v = ids[i];
+            CHECK(v >= 0 && v < 5);
+            if (v < 0 || v >= 5) continue;
+            CHECK(!seen[v]);
+            seen[v] = true;
+            CHECK(i < ranked.size() && g->earliestFinish(v) == ranked[i]);
+        }
+    }
+    auto path = g->criticalPath();
+    CHECK(!path.empty());
+    std::vector<bool> seen(5, false);
+    bo::Weight sum = 0;
+    for (size_t i = 0; i < path.size(); ++i) {
+        auto v = path[i];
+        CHECK(v >= 0 && v < 5);
+        if (v < 0 || v >= 5) return;
+        CHECK(!seen[v]);
+        seen[v] = true;
+        sum += weights[v];
+        if (i == 0) CHECK(expected_ef[v] == weights[v]);
+        else {
+            auto previous = path[i - 1];
+            CHECK(std::find(out[previous].begin(), out[previous].end(), v) != out[previous].end());
+            CHECK(expected_ef[v] == expected_ef[previous] + weights[v]);
+        }
+    }
+    CHECK(sum == 6 && g->criticalLen() == 6);
+    if (!path.empty()) CHECK(expected_ef[path.back()] == 6);
+}
+
+void test_application_protocol()
+{
+    auto g = bo::make_oracle();
+    for (const auto& entry : {
+        std::pair<const char*, const char*>{"T 3", "OK"}, {"T 2", "OK"},
+        {"T 4", "OK"}, {"E 0 1", "OK"}, {"E 1 2", "OK"},
+        {"E 2 0", "CYCLE"}, {"E 0 1", "DUP"}, {"Q LEN", "LEN 9"},
+        {"Q PATH", "PATH 0 1 2"}, {"Q ORDER", "ORDER 0 1 2"},
+        {"Q EF 1", "EF 5"}, {"Q TOPK 2", "TOPK 2 1"},
+        {"Q CHECK", "CHECK OK"}, {"W 1 0", "OK"}, {"Q LEN", "LEN 7"},
+        {"D 1 2", "OK"}, {"Q LEN", "LEN 4"}, {"Q CHECK", "CHECK OK"}}) {
+        const auto actual = bo::app::execute(*g, bo::app::parseLine(entry.first));
+        if (actual != entry.second)
+            std::printf("Protocol '%s': expected '%s', got '%s'\n", entry.first, entry.second, actual.c_str());
+        CHECK(actual == entry.second);
+    }
+    const auto order = g->topo_order(), path = g->criticalPath();
+    for (const char* line : {"T -1", "E 2147483648 0", "W 0 9223372036854775808",
+                             "Q EF -1", "Q TOPK -1", "E 0 1 extra", "nonsense"}) {
+        CHECK(bo::app::execute(*g, bo::app::parseLine(line)) == "BAD");
+        CHECK(g->noTasks() == 3 && g->noEdges() == 1 && g->criticalLen() == 4);
+        CHECK(g->topo_order() == order && g->criticalPath() == path);
+    }
+    CHECK(bo::app::execute(*g, bo::app::parseLine("# comment")).empty());
+    CHECK(g->checkInvariants(nullptr));
+}
+
 int main()
 {
     test_naive_toposort();
@@ -255,6 +370,10 @@ int main()
     test_cycle_edge_cases();
     test_all_four_vertex_graphs();
     test_duration_updates_and_rejections();
+    test_malformed_and_empty_graphs();
+    test_long_chain_cycle();
+    test_top_k_ties_and_path_validity();
+    test_application_protocol();
 
     if (failures == 0)
     {

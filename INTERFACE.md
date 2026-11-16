@@ -1,6 +1,6 @@
 # Common interface and invariants
 
-zProject 01: Build ordering and Critical Paths. Team O(0) Enjoyers.
+Project 01: Build ordering and Critical Paths. Team O(0) Enjoyers.
 
 ## 1. Conventions
 
@@ -130,7 +130,7 @@ Each invariant has an id, so reports, bug logs and checkers can refer to it. `ch
 
 | Component                                               | File(s)                                             | Owner    | Used by                        |
 | ------------------------------------------------------- | --------------------------------------------------- | -------- | ------------------------------ |
-| Types, `DiGraph`, `BuildGraph`                          | `include/types.hpp`, `graph.hpp`, `build_graph.hpp` | Darshik  | everyone                       |
+| Types, `DiGraph`, `BuildGraph`                          | `include/types.hpp`, `graph.hpp`, `buildGraph.hpp` | Darshik  | everyone                       |
 | Structure A                                             | `src/structA/`                                      | Veer     | app, tests, bench              |
 | Structure B                                             | `src/structB/`                                      | Kedar    | app, tests, bench              |
 | `BinaryHeap` (indexed max-heap and plain heap, our own) | `include/binary_heap.hpp`                           | Atharva  | critical path, B, bench        |
@@ -140,7 +140,7 @@ Each invariant has an id, so reports, bug logs and checkers can refer to it. `ch
 | Benchmark harness                                       | `bench/`                                            | Atharva  | scripts                        |
 | Adversarial generators                                  | `adversary/`                                        | Abhishek | bench, scripts                 |
 
-Both structures reuse `DiGraph` and the critical-path engine, so measured differences come from the topological-order strategy and not from different graph storage.
+Target design: reuse shared graph/CP helpers where appropriate. Current A has local CP passes; B has no BuildGraph adapter. Shared-engine integration is pending and must not be claimed as implemented.
 
 ## 9. Evaluation I/O (provisional)
 
@@ -159,3 +159,17 @@ Q ORDER          one topological order                     -> ORDER <v1> <v2> ..
 Invocation: `./bin/run_ops --structure A|B < ops.txt > out.txt`
 
 Example (`T 3`, `T 2`, `T 4`, `E 0 1`, `E 1 2`, `E 2 0`, `Q LEN`) produces `OK OK OK OK OK CYCLE LEN 9`, one item per line.
+
+## 10. Implemented W1 protocol and integration corrections
+
+This section supersedes outdated naming/build claims above. Canonical API is include/buildGraph.hpp: addTask, addEdge, removeEdge, setDuration, noTasks, noEdges, topo_order, earliest_finish, criticalLen, criticalPath, top_k_critical, counters, reset and checkInvariants. Factories return unique_ptr<BuildGraph>: make_structA, make_structB, make_oracle. Existing char* name() is retained for ABI compatibility; callers must not modify it.
+
+Counters are uint64_t: v_visited maps to vertices_visited; edge_scan to edges_scanned; v_reordered to vertices_reordered; cp_v_updated to cp_vertices_updated; heap_ops retains its name. These are aggregate counts, not independent topology/CP regions.
+
+Target reset is counters-only and preserves graph/order/queries. **A and oracle have not yet migrated**; use new factories when empty graphs are required. Target A update includes full recomputation and B includes incremental EF propagation; current A is partly lazy and B adapter is absent. A top-k currently copies/sorts V ids, O(V log V). B criticalLen target is O(V) over maintained EF, not an unimplemented O(1) heap. Path sums must fit int64; overflow policy remains pending backend implementation.
+
+Additional implemented queries: Q EF <id> -> EF <weight> or BAD; Q TOPK <k> -> TOPK followed by up to k ids; Q CHECK -> CHECK OK or CHECK FAIL <reason>. Negative k is BAD in the text protocol. IDs/k must fit int32 and weights int64. Extra tokens, invalid numbers and narrowing overflow are rejected before mutation. Decimal syntax accepts a minus for signed inputs; a leading plus is rejected. Blank/comment lines produce no output; # starts a comment.
+
+Invocation: bin/run_ops --structure A|B|oracle [--check] [--counters]. Default build links A only. Other selectors return usage exit 2 until enabled with real adapters. Duplicate/unknown flags are rejected. --check validates after parsed updates; --counters reports final counters to stderr. Replies go to stdout. Exit 0 means processed stream (BAD/CYCLE operation replies are allowed); 2 means usage/unavailable backend/I/O failure; 3 means Q CHECK or --check found an invariant violation.
+
+DiGraph validation checks reciprocal adjacency, duplicate/self-loop rejection, degree counts and nonnegative weights in O(V+E) time and auxiliary space. It deliberately permits cycles at storage level; order engines enforce G5. Invalid storage self-loops are Invalid, while public valid self-loops must be Cycle. Failed storage allocations roll back partial vertex/edge additions.

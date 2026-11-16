@@ -1,24 +1,31 @@
-// app/protocol.hpp : text protocol of ./bin/run_ops.
-// The grammar is specified in INTERFACE.md section 10.
-
-#ifndef ONCE4
-#define ONCE4
-
+#ifndef BO_PROTOCOL_HPP
+#define BO_PROTOCOL_HPP
 #include <string>
-#include <climits>
 #include "buildGraph.hpp"
-
-namespace bo::app{
-    enum class Kind { Skip, Task, Edge, Del, Dur, QLen, QPath, QOrder, QEf, QTopk, QCheck, Bad };
-
-    struct Command {
-        Kind kind = Kind::Skip;
-        long long a = 0;
-        long long b = 0;
+namespace bo::app
+{
+    enum class Kind
+    {
+        Skip,
+        Task,
+        Edge,
+        Del,
+        Dur,
+        QLen,
+        QPath,
+        QOrder,
+        QEf,
+        QTopk,
+        QCheck,
+        Bad
     };
-    Command parseLine(std::string& line);
-
-    std::string execute(BuildGraph& g, Command& c);
+    struct Command
+    {
+        Kind kind = Kind::Skip;
+        long long a = 0, b = 0;
+    };
+    Command parseLine(const std::string &line);
+    std::string execute(BuildGraph &g, const Command &c);
     bool isUpdate(Kind k);
 }
 #endif

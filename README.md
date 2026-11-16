@@ -26,13 +26,13 @@ A build system has tasks with durations and dependencies between them. It must k
 ## Build
 
 ```bash
-make            # builds ./bin/run_ops, ./bin/app and the test and benchmark binaries
+make            # builds bin/run_ops (A), bin/app and the existing stand-in benchmark
 ```
 
 ## Quick start
 
 ```bash
-printf 'T 3\nT 2\nT 4\nE 0 1\nE 1 2\nE 2 0\nQ LEN\n' | ./bin/run_ops --structure B
+printf 'T 3\nT 2\nT 4\nE 0 1\nE 1 2\nE 2 0\nQ LEN\n' | ./bin/run_ops --structure A
 ```
 
 Expected output (the last edge would create a cycle, so it is rejected):
@@ -50,7 +50,8 @@ LEN 9
 ## Tests
 
 ```bash
-make test       # differential test of A and B against the oracle, plus invariant checks
+make check      # shared-storage, A CLI and existing B order-engine checks
+make test       # all groups; currently blocked on oracle/B adapter and W3 harnesses
 #   operations: 10^5 at c2, 10^6 at final
 # a passing run ends with: ALL TESTS PASSED
 ```
@@ -67,8 +68,8 @@ Input and output follow the format published for Project 01 (until it is publish
 ## Benchmarks and figures
 
 ```bash
-./scripts/run_all.sh    # builds, tests, runs all experiments, regenerates figures (~TODO min)
-                        # writes results/raw/ and results/figures/
+./scripts/build.sh     # builds the application and existing benchmark
+# scripts/run_all.sh is empty and awaits W4 implementation.
 ```
 
 ## Repository map
@@ -103,3 +104,11 @@ Input and output follow the format published for Project 01 (until it is publish
 - A. B. Kahn, "Topological sorting of large networks", Communications of the ACM 5(11), 1962.
 - T. H. Cormen, C. E. Leiserson, R. L. Rivest, C. Stein, _Introduction to Algorithms_ (topological sort, longest paths in DAGs, heaps).
 - AI and other tools: see `TOOLS.md`.
+
+## Current W1 implementation status (16 November 2026)
+
+W1 fixes are applied directly to this project at the user's explicit request; the old integration_output copy was removed. Use `./scripts/build.sh` and `make check`. `bin/app` remains compatible with `bin/run_ops`. Build temporary files stay in `bin/tmp`. See [handoffs/STATUS.md](handoffs/STATUS.md) for actual results and [INTERFACE.md](INTERFACE.md) for the provisional protocol.
+
+The default application supports the real existing A implementation. B's order engine is tested, but its BuildGraph adapter is missing. Oracle has a `critical_path`/`criticalPath` override mismatch. Full-backend builds require reviewed owner fixes, then `make app WITH_B=1 WITH_ORACLE=1`. Full correctness requires `make test WITH_B=1 WITH_ORACLE=1 OPS=100000 SEED=20260928`; this is a future gate, not a passing result. The requested W3 differential CLI is `--ops N --seed S`.
+
+The bootstrap A factory lives in app/structure_a_entry.cpp and is excluded when src/structA/struct_a.cpp becomes available. All compile commands force the canonical types header ahead of the oracle's old duplicate-type shim; W3 must remove that shim. A/oracle reset migration and eager update-time CP are still owner work. A may defer CP until queries; do not use these timings for full-update claims. Individually valid int64 durations can overflow a path sum; backend arithmetic handling is unresolved. B/oracle, independent differential tests and official submission requirements are not declared complete.

@@ -40,6 +40,9 @@ struct-b-test: | bin $(BUILD_TMP)
 shared-test: | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/shared_storage.cpp $(LDFLAGS) $(LDLIBS) -o bin/check_shared
 	bin/check_shared
+critical-test: | bin $(BUILD_TMP)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/shared_heap_cp.cpp src/critical/critical_path.cpp $(LDFLAGS) $(LDLIBS) -o bin/shared_heap_cp
+	bin/shared_heap_cp
 protocol-test: app
 	python3 tests/protocol_smoke.py bin/run_ops
 bin/test_oracle: tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp $(HEADERS) FORCE | bin $(BUILD_TMP)
@@ -56,7 +59,10 @@ bin/difftest: tests/difftest.cpp $(BACKENDS) $(HEADERS) FORCE | bin $(BUILD_TMP)
 difftest: bin/difftest
 	bin/difftest --ops $(OPS) --seed $(SEED)
 	bin/difftest --ops $(OPS) --seed $(SEED) --mixed
-check: shared-test protocol-test struct-b-test oracle-test regression-test
+verify-test: | bin $(BUILD_TMP)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG tests/verify_cp.cpp src/critical/critical_path.cpp $(B_ENGINE) $(LDFLAGS) $(LDLIBS) -o bin/verify_cp
+	bin/verify_cp
+check: shared-test critical-test protocol-test struct-b-test oracle-test regression-test verify-test
 integration-test: check difftest
 # The removed historical W2 file is superseded by the maintained regression suite.
 worker2-test: regression-test
@@ -70,7 +76,7 @@ sanitize:
 clean:
 	$(MAKE) -C bench clean
 FORCE:
-.PHONY: all app bench timing smoke bench-test struct-b-test shared-test protocol-test check oracle-test integration-test difftest test sanitize clean FORCE
+.PHONY: verify-test all app bench timing smoke bench-test struct-b-test shared-test critical-test protocol-test check oracle-test integration-test difftest test sanitize clean FORCE
 
 .PHONY: regression-test worker2-test
 

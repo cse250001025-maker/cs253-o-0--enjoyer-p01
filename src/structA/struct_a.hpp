@@ -11,10 +11,14 @@
 #include <utility>
 #include <stdexcept>
 
+namespace bench { struct Backend; }
+
 namespace bo {
 
 class StructureA : public BuildGraph {
 private:
+    friend struct bench::Backend;
+
     DiGraph graph;
     Counters perf_counters;
 
@@ -138,6 +142,43 @@ private:
         changed = false;
     }
 
+    status insertEdgeAndOrder(NodeId u, NodeId v) {
+        last_cycle.clear();
+        last_cycle_vertices.clear();
+        if (!graph.valid(u) || !graph.valid(v)) return status::Invalid;
+        if (u == v) {
+            last_cycle_vertices = {u, u};
+            last_cycle = std::to_string(u) + " -> " + std::to_string(u);
+            return status::Cycle;
+        }
+        if (graph.hasEdge(u, v)) return status::Duplicate;
+
+        // Structure A handles cycles by inserting, checking, and rolling back if failed.
+        status added = graph.addEdge(u, v);
+        if (added != status::Ok) return added;
+
+        std::string why;
+        if (!kahns_algo(&why)) {
+            // Cycle detected. Keep its trace and roll back the edge insertion.
+            last_cycle = why;
+            graph.removeEdge(u, v);
+            return status::Cycle;
+        }
+
+        return status::Ok;
+    }
+
+    template<class BeforeCriticalPath>
+    status insertEdgeWithMaintenance(NodeId u, NodeId v, BeforeCriticalPath before_critical_path) {
+        status result = insertEdgeAndOrder(u, v);
+        if (result == status::Ok) {
+            before_critical_path();
+            compute_critical_path();
+            changed = false;
+        }
+        return result;
+    }
+
 public:
     StructureA() = default;
     explicit StructureA(KahnMode mode): mode(mode) {}
@@ -176,32 +217,7 @@ public:
     }
 
     status addEdge(NodeId u, NodeId v) override {
-        last_cycle.clear();
-        last_cycle_vertices.clear();
-        if (!graph.valid(u) || !graph.valid(v)) return status::Invalid;
-        if (u == v) {
-            last_cycle_vertices = {u, u};
-            last_cycle = std::to_string(u) + " -> " + std::to_string(u);
-            return status::Cycle;
-        }
-        if (graph.hasEdge(u, v)) return status::Duplicate;
-
-        // Structure A handles cycles by inserting, checking, and rolling back if failed.
-        status added = graph.addEdge(u, v);
-        if (added != status::Ok) return added;
-
-        std::string why;
-        if (!kahns_algo(&why)) {
-            // Cycle detected. Keep its trace and roll back the edge insertion.
-            last_cycle = why;
-            graph.removeEdge(u, v);
-            return status::Cycle;
-        }
-
-        // Successfully added and topologically sorted
-        compute_critical_path();
-        changed = false;
-        return status::Ok;
+        return insertEdgeWithMaintenance(u, v, [] {});
     }
 
     status removeEdge(NodeId u, NodeId v) override {

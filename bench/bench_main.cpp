@@ -3,27 +3,15 @@
 //   bin/bench --exp skew|incr|all [--n N] [--sizes a,b,c] [--reps R] [--seed S]
 //             [--inserts K] [--full-every F] [--out DIR]
 //
-// skew : Structure A (queue, heap) vs Structure B (DFS) + critical path as in-degree skew grows.
-// incr : incremental maintenance vs full recomputation per inserted edge as the graph grows;
-//        the affected-region size is recorded for every insertion.
-// Every row records the seed that generated its graph, the backend that was measured and whether
-// counters were compiled in. One CSV file per experiment.
-//
-// Backend: the algorithms are called through backend.hpp, which currently holds STAND-INS (not
-// the teammates' structures). Rows are tagged with bench::kBackendName; do not commit or quote
-// results produced with the stand-ins.
-//
-// Timing notes (see also the documentation of each experiment):
-//   * every timed region includes the cost of one empty Timer start/stop pair, printed at startup;
-//   * counters are reset after a discarded warm-up run, so one row counts one execution;
-//   * the critical-path row times only the forward and backward passes: the order is validated
-//     once, outside the timed region (it includes the allocation of the result vectors).
+// skew: time the production static ordering kernels as in-degree skew grows.
+// incr: replay acyclic insertions for ordering-only and complete updates.
+// Order-only timings include edge validation and storage. Complete timings split
+// at the start of eager critical-path maintenance.
 // Exit codes: 0 ok, 1 I/O error, 2 bad command line or parameter, 3 internal consistency failure.
 #include <cerrno>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <sstream>
 #include <stdexcept>
@@ -32,8 +20,6 @@
 #include <vector>
 
 #include "backend.hpp"
-#include "counters.hpp"
-#include "critical_path.hpp"
 #include "csv_writer.hpp"
 #include "gen.hpp"
 #include "timer.hpp"
@@ -113,136 +99,158 @@ bool parse(int argc, char** argv, Options& o) {
     return true;
 }
 
-constexpr int kCountersOn = kCountersEnabled ? 1 : 0;
-
-// Consistency failures abort the run: a benchmark over a wrong result is worse than no benchmark.
+// Consistency failures abort the run.
 struct ConsistencyError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 [[noreturn]] void fail(const std::string& msg) { throw ConsistencyError(msg); }
 
-// ---- experiment 1: A vs B as in-degree skew grows --------------------------------------------
-// One row per (alpha, rep, algorithm). `seed` is the seed of the generated graph (base seed +
-// rep); the same graph is used for all four algorithms of a row group. `m` is the ACTUAL edge
-// count (the generator may return fewer than requested edges for large alpha).
+void require_valid_order(const Graph& input, const std::vector<bo::NodeId>& order) {
+    const auto why = validate_order(input, order);
+    if (!why.empty()) fail(why);
+}
+
 void exp_skew(const Options& o) {
     CsvWriter csv(o.out + "/skew.csv",
-                  "seed,rep,n,m,alpha,max_indeg,algo,time_ns,vertices,edges_scanned,edges_relaxed,"
-                  "heap_push,heap_pop,heap_compare,counters_on,backend");
+                  "seed,rep,n,m,alpha,max_indeg,algo,time_ns,vertices,edges_scanned,heap_ops,counters_on,backend");
     const double alphas[] = {0.0, 0.5, 1.0, 1.5, 2.0};
     const size_t m_target = 4 * static_cast<size_t>(o.n);
     for (double alpha : alphas) {
         for (int rep = 0; rep < o.reps; ++rep) {
             uint64_t seed = o.seed + rep;
-            GenResult gr = skewed_dag(o.n, m_target, alpha, seed);
-            const Graph& g = gr.g;
-            int maxdeg = max_indegree(g);
-            std::vector<int> order, order_for_cp;
-            if (!ref::kahn_queue(g, order_for_cp)) fail("generated graph is not acyclic");
-            std::string err = validate_order(g, order_for_cp);  // once, outside every timed region
-            if (!err.empty()) fail("invalid topological order for critical_path: " + err);
-
-            // fn() must return true on success; its result is checked for the warm-up and the
-            // timed run alike. Counters are reset after the warm-up, so each row counts one run.
-            auto run = [&](const char* algo, auto&& fn) {
-                if (!fn()) fail(std::string(algo) + " failed on the warm-up run");
-                global().reset();
-                Timer t;
-                t.start();
-                bool ok = fn();
-                int64_t ns = t.stop_ns();
-                if (!ok) fail(std::string(algo) + " failed on the timed run");
-                const Counters& c = global();
-                csv.row("%llu,%d,%d,%zu,%.2f,%d,%s,%lld,%llu,%llu,%llu,%llu,%llu,%llu,%d,%s",
-                        (unsigned long long)seed, rep, o.n, g.m, alpha, maxdeg, algo, (long long)ns,
-                        (unsigned long long)c.vertices_processed, (unsigned long long)c.edges_scanned,
-                        (unsigned long long)c.edges_relaxed, (unsigned long long)c.heap_push,
-                        (unsigned long long)c.heap_pop, (unsigned long long)c.heap_compare, kCountersOn,
-                        kBackendName);
+            const Graph input = skewed_dag(o.n, m_target, alpha, seed).g;
+            const bo::DiGraph graph = Backend::load(input);
+            const int maxdeg = max_indegree(input);
+            auto run = [&](const char* algo, auto kernel) {
+                std::vector<bo::NodeId> order, cycle;
+                bo::Counters count;
+                if (!kernel(graph, order, cycle, count)) fail("ordering warm-up rejected a DAG");
+                require_valid_order(input, order);
+                // Use empty result vectors, as in production A's recomputation.
+                order = std::vector<bo::NodeId>{};
+                cycle = std::vector<bo::NodeId>{};
+                count = {};
+                Timer timer;
+                timer.start();
+                const bool ok = kernel(graph, order, cycle, count);
+                const auto ns = timer.stop_ns();
+                if (!ok || !cycle.empty()) fail("timed ordering rejected a DAG");
+                require_valid_order(input, order);
+                csv.row("%llu,%d,%d,%zu,%.2f,%d,%s,%lld,%llu,%llu,%llu,1,%s",
+                        (unsigned long long)seed, rep, o.n, input.m, alpha, maxdeg, algo, (long long)ns,
+                        (unsigned long long)count.v_visited, (unsigned long long)count.edge_scan,
+                        (unsigned long long)count.heap_ops, kBackendName);
             };
-            run("A_kahn_queue", [&] {
-                bool ok = ref::kahn_queue(g, order);
-                do_not_optimize(order);
-                return ok;
-            });
-            run("A_kahn_heap", [&] {
-                bool ok = ref::kahn_heap(g, order);
-                do_not_optimize(order);
-                return ok;
-            });
-            run("B_dfs", [&] {
-                bool ok = ref::dfs_order(g, order);
-                do_not_optimize(order);
-                return ok;
-            });
-            run("critical_path", [&] {
-                CriticalPathResult r = critical_path_unchecked(g, order_for_cp);
-                do_not_optimize(r);
-                return r.ok;
-            });
+            run("A_kahn_queue", bo::kahn_queue);
+            run("A_kahn_heap", bo::kahn_heap);
+            run("B_dfs", bo::dfs_order);
         }
         std::fprintf(stderr, "skew alpha=%.1f done\n", alpha);
     }
     csv.close();
 }
 
-// ---- experiment 2: incremental vs full recomputation per inserted edge ------------------------
-// One row per inserted edge. `seed` is the seed of the initial graph; the insertion sequence uses
-// a generator seeded with seed ^ 0x9e3779b97f4a7c15 (derived, so the single recorded seed
-// reproduces both). full_ns is -1 for steps where the full recomputation was not timed
-// (--full-every F times every F-th step). Known limitation: the full recomputation that follows
-// a timed insertion leaves the caches warm for the next incremental insertion.
-// affected_vertices / affected_edges are read from the Stats object returned by insert(), which
-// is always maintained: they are NOT BENCH_COUNT counters, so they are still reported (with
-// identical values) by a -DBENCH_NO_COUNTERS build, and the cost of maintaining them is part of
-// inc_ns in both builds. Whatever replaces the stand-in must provide the same Stats.
+template<class Structure>
+int64_t order_insert(Structure& structure, int u, int v, bool sample) {
+    Timer timer;
+    if (sample) timer.start();
+    const auto result = Backend::orderOnly(structure, u, v);
+    const int64_t ns = sample ? timer.stop_ns() : -1;
+    if (result != bo::status::Ok) fail("order-only update rejected an acyclic insertion");
+    return ns;
+}
+
+template<class Structure>
+TimedUpdate complete_insert(Structure& structure, int u, int v, bool sample) {
+    const auto prior = structure.counters().cp_v_updated;
+    TimedUpdate measured{bo::status::Invalid, -1, -1, -1};
+    if (sample) measured = Backend::completeUpdate(structure, u, v);
+    else measured.result = structure.addEdge(u, v);
+    if (measured.result != bo::status::Ok) fail("complete update rejected an acyclic insertion");
+    if (structure.counters().cp_v_updated <= prior)
+        fail("successful update returned without critical-path maintenance");
+    return measured;
+}
+
+template<class Structure>
+void validate_final(Structure& complete, const Structure& ordering, const Graph& input) {
+    std::string why;
+    if (!complete.checkInvariants(&why)) fail(std::string(complete.name()) + ": " + why);
+    if (complete.noEdges() != static_cast<int>(input.m)) fail("complete edge count mismatch");
+    require_valid_order(input, Backend::order(ordering));
+    if (Backend::order(ordering) != Backend::order(complete))
+        fail("ordering-only and complete runs produced different orders");
+}
+
+// A measurements are sampled every --full-every steps. Both replicas still
+// apply every insertion, so a sampled update always sees the same graph as B.
 void exp_incr(const Options& o) {
     CsvWriter csv(o.out + "/incr.csv",
-                  "seed,rep,n,m0,step,u,v,reordered,affected_vertices,affected_edges,inc_ns,full_ns,"
-                  "counters_on,backend");
+                  "seed,rep,n,m0,step,u,v,reordered,affected_vertices,affected_edges,"
+                  "b_order_only_ns,a_order_only_ns,b_complete_ns,b_order_phase_ns,b_critical_path_ns,"
+                  "a_complete_ns,a_order_phase_ns,a_critical_path_ns,counters_on,backend");
     for (int n : o.sizes) {
         for (int rep = 0; rep < o.reps; ++rep) {
             uint64_t seed = o.seed + rep;
-            GenResult gr = random_dag(n, 4 * static_cast<size_t>(n), seed);
-            Graph g = gr.g;  // mirror used for the full recomputation
-            const size_t m0 = g.m;
-            if (static_cast<uint64_t>(o.inserts) > max_dag_edges(n) - m0)  // a bad parameter, not a bug
+            auto gr = random_dag(n, 4 * static_cast<size_t>(n), seed);
+            Graph& input = gr.g;
+            const size_t m0 = input.m;
+            if (static_cast<uint64_t>(o.inserts) > max_dag_edges(n) - m0)
                 throw std::invalid_argument("--inserts " + std::to_string(o.inserts) + " exceeds the " +
                                             std::to_string(max_dag_edges(n) - m0) +
                                             " acyclic edges still available for n=" + std::to_string(n));
-            std::vector<int> label = label_from_rank(gr.rank);
+            const auto label = label_from_rank(gr.rank);
             std::unordered_set<uint64_t> seen;
-            seen.reserve(g.m * 2 + static_cast<size_t>(o.inserts) * 2);
-            for (int u = 0; u < g.n; ++u)
-                for (int v : g.out[u]) seen.insert(edge_key(u, v));
+            seen.reserve(m0 + static_cast<size_t>(o.inserts));
+            for (int u = 0; u < n; ++u)
+                for (int v : input.out[u]) seen.insert(edge_key(u, v));
 
-            ref::IncrementalOrder inc(g);
+            const auto initial = Backend::load(input);
+            bo::StructureA a_order(initial), a_complete(initial);
+            bo::StructureB b_order(initial), b_complete(initial);
+            b_order.reset();
             std::mt19937_64 rng(seed ^ 0x9e3779b97f4a7c15ULL);
-            std::vector<int> order;
             for (int step = 0; step < o.inserts; ++step) {
-                auto [u, v] = random_new_edge(gr.rank, label, seen, rng);
-                ref::IncrementalOrder::Stats st;
-                Timer t;
-                t.start();
-                auto res = inc.insert(u, v, st);
-                int64_t inc_ns = t.stop_ns();
-                if (res != ref::IncrementalOrder::Added)
-                    fail("unexpected insert result " + std::to_string(static_cast<int>(res)) +
-                         " (acyclic by construction)");
-                g.add_edge(u, v);
-                int64_t full_ns = -1;  // -1: not timed at this step
-                if (step % o.full_every == 0) {
-                    t.start();
-                    bool ok = ref::kahn_queue(g, order);
-                    full_ns = t.stop_ns();
-                    do_not_optimize(order);
-                    if (!ok) fail("full recomputation found a cycle (acyclic by construction)");
+                const auto [u, v] = random_new_edge(gr.rank, label, seen, rng);
+                const bool sample_a = step % o.full_every == 0;
+                const auto before = b_order.counters();
+
+                int64_t a_order_ns, b_order_ns;
+                TimedUpdate a_update, b_update;
+                // Alternate which metric and backend run first across repetitions.
+                if (rep % 2 == 0) {
+                    b_order_ns = order_insert(b_order, u, v, true);
+                    a_order_ns = order_insert(a_order, u, v, sample_a);
+                    b_update = complete_insert(b_complete, u, v, true);
+                    a_update = complete_insert(a_complete, u, v, sample_a);
+                } else {
+                    a_update = complete_insert(a_complete, u, v, sample_a);
+                    b_update = complete_insert(b_complete, u, v, true);
+                    a_order_ns = order_insert(a_order, u, v, sample_a);
+                    b_order_ns = order_insert(b_order, u, v, true);
                 }
-                csv.row("%llu,%d,%d,%zu,%d,%d,%d,%d,%llu,%llu,%lld,%lld,%d,%s", (unsigned long long)seed, rep,
-                        n, m0, step, u, v, st.reordered ? 1 : 0, (unsigned long long)st.affected_vertices,
-                        (unsigned long long)st.affected_edges, (long long)inc_ns, (long long)full_ns,
-                        kCountersOn, kBackendName);
+
+                const auto& after = b_order.counters();
+                input.add_edge(u, v);
+                if (a_complete.noEdges() != static_cast<int>(input.m) ||
+                    b_complete.noEdges() != static_cast<int>(input.m) ||
+                    a_complete.criticalLen() != b_complete.criticalLen())
+                    fail("complete backends disagree after insertion");
+
+                csv.row("%llu,%d,%d,%zu,%d,%d,%d,%d,%llu,%llu,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,1,%s",
+                        (unsigned long long)seed, rep, n, m0, step, u, v, after.v_reordered != before.v_reordered,
+                        (unsigned long long)(after.v_visited - before.v_visited),
+                        (unsigned long long)(after.edge_scan - before.edge_scan),
+                        (long long)b_order_ns, (long long)a_order_ns,
+                        (long long)b_update.total_ns, (long long)b_update.order_ns, (long long)b_update.critical_path_ns,
+                        (long long)a_update.total_ns, (long long)a_update.order_ns, (long long)a_update.critical_path_ns,
+                        kBackendName);
             }
+            validate_final(a_complete, a_order, input);
+            validate_final(b_complete, b_order, input);
+            for (int v = 0; v < n; ++v)
+                if (a_complete.earliestFinish(v) != b_complete.earliestFinish(v))
+                    fail("complete backends disagree on final earliest finish");
         }
         std::fprintf(stderr, "incr n=%d done\n", n);
     }
@@ -263,9 +271,8 @@ int main(int argc, char** argv) {
         print_usage(stderr);
         return 2;
     }
-    std::fprintf(stderr, "backend: %s%s | counters %s | timer overhead ~%lld ns per measurement\n", kBackendName,
-                 std::strcmp(kBackendName, "standin") == 0 ? " (STAND-IN algorithms: results are not valid for the report)" : "",
-                 kCountersEnabled ? "on" : "off", (long long)timer_overhead_ns());
+    std::fprintf(stderr, "backend: %s | production counters on | timer overhead ~%lld ns per measurement\n",
+                 kBackendName, (long long)timer_overhead_ns());
     try {
         if (o.exp == "skew" || o.exp == "all") exp_skew(o);
         if (o.exp == "incr" || o.exp == "all") exp_incr(o);

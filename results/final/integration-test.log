@@ -1,0 +1,30 @@
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_storage.cpp   -o bin/check_shared
+bin/check_shared
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_heap_cp.cpp src/critical/critical_path.cpp   -o bin/shared_heap_cp
+bin/shared_heap_cp
+PASS shared heaps + critical-path engine
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic app/main.cpp app/protocol.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/run_ops
+cp bin/run_ops bin/app
+python3 tests/protocol_smoke.py bin/run_ops
+PASS CLI A/B/oracle
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_struct_b.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/test_struct_b
+bin/test_struct_b
+STRUCTURE B TESTS PASSED
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp   -o bin/test_oracle
+bin/test_oracle
+ALL ORACLE TESTS PASSED!
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/regression.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/regression
+bin/regression
+PASS project regressions: oracle, B order engine, 100000-target DFS/cycle
+bin/regression --check-reset
+PASS reset contract oracle
+PASS reset contract A
+PASS reset contract B
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/verify_cp.cpp src/critical/critical_path.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/verify_cp
+bin/verify_cp
+PASS verification: heap H1-H3, tied pred, top-k distinct, rejected ops, differential
+c++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/difftest.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/difftest
+bin/difftest --ops 100000 --seed 20260928
+PASS seed=20260928 operations=100024 backends=oracle,A,B mode=insertions; B incremental order engine checked
+bin/difftest --ops 100000 --seed 20260928 --mixed
+PASS seed=20260928 operations=100024 backends=oracle,A,B mode=mixed; B incremental order engine checked

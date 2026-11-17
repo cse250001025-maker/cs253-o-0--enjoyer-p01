@@ -1,0 +1,142 @@
+{
+  "holdout_seed": 20260932,
+  "models": {
+    "A_kahn_queue": {
+      "coefficients_ns": {
+        "intercept": 0.0,
+        "V": 26.59016639980033,
+        "scanned_edge": 0.6014587458664349
+      },
+      "training_rows": 74,
+      "task4_training_rows": 20,
+      "holdout_rows": 5,
+      "condition_number": 6.680859396430991,
+      "holdout_wape_pct": 22.171567733790383,
+      "holdout_measured_mean_ns": 3143199.8,
+      "holdout_predicted_mean_ns": 3140183.636673181
+    },
+    "A_kahn_heap": {
+      "coefficients_ns": {
+        "intercept": 0.0,
+        "V": 50.935543710693025,
+        "scanned_edge": 0.4357619031517086,
+        "H": 0.0
+      },
+      "training_rows": 74,
+      "task4_training_rows": 20,
+      "holdout_rows": 5,
+      "condition_number": 12.1125024552561,
+      "holdout_wape_pct": 14.496553424292214,
+      "holdout_measured_mean_ns": 5455841.8,
+      "holdout_predicted_mean_ns": 5442163.89359067
+    },
+    "B_dfs": {
+      "coefficients_ns": {
+        "intercept": 0.0,
+        "V": 24.509929362077603,
+        "scanned_edge": 1.9893301923706053
+      },
+      "training_rows": 74,
+      "task4_training_rows": 20,
+      "holdout_rows": 5,
+      "condition_number": 6.680859396430991,
+      "holdout_wape_pct": 34.75054129644592,
+      "holdout_measured_mean_ns": 3362691.8,
+      "holdout_predicted_mean_ns": 3246725.0131560024
+    },
+    "A_order": {
+      "coefficients_ns": {
+        "intercept": 0.0,
+        "V": 0.0,
+        "E": 0.8646563889971537,
+        "VlogV": 3.288465869351132
+      },
+      "training_rows": 14160,
+      "task4_training_rows": 12000,
+      "holdout_rows": 3000,
+      "condition_number": 174.98649568221524,
+      "holdout_wape_pct": 2.6661346421245202,
+      "holdout_measured_mean_ns": 2068792.7116666667,
+      "holdout_predicted_mean_ns": 2105654.442140377
+    },
+    "A_cp": {
+      "coefficients_ns": {
+        "intercept": 0.0,
+        "V": 34.27737675885723,
+        "E": 3.6914367907939383
+      },
+      "training_rows": 14160,
+      "task4_training_rows": 12000,
+      "holdout_rows": 3000,
+      "condition_number": 13.416482305095274,
+      "holdout_wape_pct": 3.721445705942263,
+      "holdout_measured_mean_ns": 1766212.326,
+      "holdout_predicted_mean_ns": 1816443.149229013
+    },
+    "B_order": {
+      "coefficients_ns": {
+        "intercept": 866.9245159023725,
+        "degree_min": 50.70262016008594,
+        "k": 0.0,
+        "e": 36.898558111410104,
+        "klogk": 0.0
+      },
+      "training_rows": 14160,
+      "task4_training_rows": 12000,
+      "holdout_rows": 3000,
+      "condition_number": 75.36325887448872,
+      "holdout_wape_pct": 31.55016154293929,
+      "holdout_measured_mean_ns": 7024.147,
+      "holdout_predicted_mean_ns": 7114.402297473688
+    },
+    "B_cp": {
+      "coefficients_ns": {
+        "intercept": 481.0585970971587,
+        "p": 91.1814001779646,
+        "s": 1.548892059324069,
+        "plogp": 15.989102604228114,
+        "ulogV": 0.0
+      },
+      "training_rows": 14160,
+      "task4_training_rows": 12000,
+      "holdout_rows": 3000,
+      "condition_number": 22.094435219630018,
+      "holdout_wape_pct": 79.52947338812582,
+      "holdout_measured_mean_ns": 977.301,
+      "holdout_predicted_mean_ns": 1020.0608711430424
+    }
+  },
+  "indexed_heap_control": {
+    "intercept_ns_per_update": 5.6904610714285715,
+    "ns_per_sift_level": 3.4463595185766605,
+    "batches": 49,
+    "updates_per_batch": 400000,
+    "mean_absolute_error_ns": 9.457580264713418
+  },
+  "comparisons": {
+    "1000": {
+      "predicted_order_speedup_at_initial_E": 23.27161240627159,
+      "measured_order_phase_speedup": 90.85042997684918,
+      "predicted_complete_speedup_at_initial_E": 33.6522489385776,
+      "measured_complete_speedup": 85.82649693959019,
+      "predicted_batch_order_threshold": 23.28454424390368,
+      "predicted_batch_complete_threshold": 33.71286479834024
+    },
+    "10000": {
+      "predicted_order_speedup_at_initial_E": 109.27434066340419,
+      "measured_order_phase_speedup": 130.1362403086108,
+      "predicted_complete_speedup_at_initial_E": 174.79180651430477,
+      "measured_complete_speedup": 170.51433328358,
+      "predicted_batch_order_threshold": 109.29624050306982,
+      "predicted_batch_complete_threshold": 174.93662655070167
+    },
+    "100000": {
+      "predicted_order_speedup_at_initial_E": 375.40293395919014,
+      "measured_order_phase_speedup": 332.5446776641056,
+      "predicted_complete_speedup_at_initial_E": 654.5460500013002,
+      "measured_complete_speedup": 579.4019854172662,
+      "predicted_batch_order_threshold": 375.4239158710967,
+      "predicted_batch_complete_threshold": 654.72832005339
+    }
+  }
+}

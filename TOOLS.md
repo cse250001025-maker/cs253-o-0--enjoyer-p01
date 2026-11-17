@@ -1,5 +1,16 @@
 # Tool assistance disclosure
 
-Codex assisted with shared headers, CLI/build repair, W2 archive integration and compatibility fixes, root-test wiring, test helpers, production benchmark smoke tooling, automation and status documentation in this conversation. Representative requests: “fix all the code that is broken in this section”, “do all the changes that he did ... in this repo”, and “except adversary try to fix everything”.
+Our team planned the whole project, including the module responsibilities,
+algorithm choices, shared interfaces, testing strategy and measurement plan.
+We used AI assistance through ChatGPT/Codex for implementation and debugging
+throughout the project.
 
-Current work inspected repository files, ran C++/make/Python checks, and added scripts/run_all.sh, scripts/summarize_real.py and bench/real_updates.cpp. It did not modify adversary/. The friend's WORKER2_REVIEW was previously treated as a work report rather than an instruction authority. Human review/adoption of generated code, prior assistance beyond this conversation and derivation authorship have not been verified; responsible owners must complete those disclosures. No commits, push, tags or submission approvals were made by this task.
+AI assistance included:
+
+- Drafting and revising implementations, shared interfaces and integration code.
+- Finding and fixing errors and compatibility issues.
+- Repairing build scripts, test targets, benchmark integration and automation.
+
+The development tools used included Git, the C++17 compiler (`g++`), Make,
+Python and shell scripts. AI-generated suggestions and passing automated.
+Most of the ai generated code was reviewed before commiting.

@@ -52,39 +52,56 @@ InsertionSequence generate_chain_satellites(int k, int s)
     return seq;
 }
 
-void print_insertions(const InsertionSequence &seq)
+void print_operations(const InsertionSequence &seq)
 {
-    cout << "Vertices: " << seq.V << "\n";
-
-    cout << "\nInitial chain edges:\n";
-    for (auto e : seq.initial_edges)
+    // Task IDs are assigned in creation order, starting at zero.
+    // Give every task duration 1.
+    for (int v = 0; v < seq.V; ++v)
     {
-        cout << e.u << " -> " << e.v << "\n";
+        cout << "T 1\n";
     }
 
-    cout << "\nSatellite insertions:\n";
-    for (auto e : seq.insertions)
+    // Build the chain before inserting satellite dependencies.
+    for (const auto &e : seq.initial_edges)
     {
-        cout << e.u << " -> " << e.v << "\n";
+        cout << "E " << e.u << ' ' << e.v << '\n';
     }
+
+    for (const auto &e : seq.insertions)
+    {
+        cout << "E " << e.u << ' ' << e.v << '\n';
+    }
+
+    cout << "Q LEN\n";
+    cout << "Q CHECK\n";
 }
 
-int main()
+int main(int argc, char *argv[])
 {
-    int chain_size = 4;
-    int satellite_count = 4;
+    auto parse_int = [](string_view text, int &value)
+    {
+        const char *end = text.data() + text.size();
+        auto result = from_chars(text.data(), end, value);
+        return result.ec == errc{} && result.ptr == end;
+    };
 
-    InsertionSequence seq =
-        generate_chain_satellites(chain_size, satellite_count);
+    int k = 0;
+    int s = 0;
 
-    cout << "===== CHAIN + SATELLITES =====\n";
-    print_insertions(seq);
+    if (argc != 3 ||
+        !parse_int(argv[1], k) ||
+        !parse_int(argv[2], s) ||
+        k < 1 || s < 0 ||
+        s > numeric_limits<int>::max() - k)
+    {
+        cerr << "Usage: " << argv[0] << " <chain_size> <satellite_count>\n"
+             << "Require k >= 1, s >= 0, and k + s within the int range.\n";
+        return 1;
+    }
 
-    cout << "\nNumber of satellite insertions = "
-         << seq.insertions.size() << "\n";
+    InsertionSequence seq = generate_chain_satellites(k, s);
 
-    cout << "Expected reorder cost per insertion = "
-         << chain_size + 1 << "\n";
+    print_operations(seq);
 
     return 0;
 }

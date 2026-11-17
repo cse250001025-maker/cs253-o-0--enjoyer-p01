@@ -48,7 +48,7 @@ int main(int argc, char **argv)
         auto c = bo::app::parseLine(line);
         auto result = bo::app::execute(*g, c);
         if (!result.empty())
-            std::cout << result << '\n';
+            std::cout << result << '\n' << std::flush;
         if (result.rfind("CHECK FAIL", 0) == 0)
             return 3;
         if (check && bo::app::isUpdate(c.kind))

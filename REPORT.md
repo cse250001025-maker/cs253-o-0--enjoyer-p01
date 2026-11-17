@@ -2,7 +2,7 @@
 
 Structure A uses Kahn with a minimum-ID heap for production edge updates and recomputes its critical-path schedule. Structure B uses **Pearce–Kelly** for incremental topological ordering and propagates critical-path changes. Its static DFS initializer is also timed as an independent baseline.
 
-[D5](docs/derivations/D5_250004008.tex) contains the derivation. The repository preserves [original D5](docs/derivations/D5_original.tex) verbatim from commit `b405bd5` (12 November 2026) and the [original analysis report](docs/derivations/REPORT_original.md). The revised predictions follow Task 4. The seed 20260932 holdout was excluded from the numerical fits.
+[D5](docs/derivations/D5_250004008.pdf) contains the revised derivation and the original prediction history in its appendix. The original sources remain in Git history at commit `b405bd5` (12 November 2026). The revised predictions follow Task 4. The seed 20260932 holdout was excluded from the numerical fits.
 
 ## Cost models
 

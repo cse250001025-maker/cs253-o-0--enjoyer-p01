@@ -1,0 +1,14 @@
+{
+  "configuration": {
+    "n": 128,
+    "updates": 500,
+    "seed": 253,
+    "scope": "full_updates",
+    "counters_on": 1,
+    "repetitions": 5
+  },
+  "updates_csv_sha256": "0dd8bc6670fbb5c2955f5c4cce14c51df05d986210acdbec643d2e9373d4b7d1",
+  "summary_generated_at_utc": "2026-11-17T06:12:24.282849+00:00",
+  "summary_host": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+  "python_version": "3.14.4"
+}

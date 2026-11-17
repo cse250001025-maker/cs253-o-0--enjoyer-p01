@@ -1,0 +1,28 @@
+# Tasks: generate header (3), compile A (2), compile B (4), link (1)
+T 3
+T 2
+T 4
+T 1
+E 0 1
+E 0 2
+E 1 3
+E 2 3
+# Initial critical chain: 0 -> 2 -> 3, length 8
+Q LEN
+Q PATH
+# Make compilation B faster; critical chain changes to 0 -> 1 -> 3
+W 2 1
+Q LEN
+Q PATH
+# Reject cyclic and duplicate dependencies, preserving the answers
+E 3 0
+E 0 1
+Q LEN
+# Remove A's dependency on the header; longest chain is now 0 -> 2 -> 3
+D 0 1
+Q LEN
+Q PATH
+# Malformed input must not change anything
+W 2 -1
+Q LEN
+Q CHECK

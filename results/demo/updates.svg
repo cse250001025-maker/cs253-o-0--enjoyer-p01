@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="348" viewBox="0 0 760 348" role="img" aria-labelledby="title desc">
+<title id="title">Actual A/B update benchmark</title>
+<desc id="desc">Mean nanoseconds per update and sample standard deviation for Structure A and Structure B.</desc>
+<rect width="760" height="348" fill="#fff"/>
+<g font-family="system-ui, sans-serif" fill="#182337">
+<text x="28" y="41" font-size="25" font-weight="700">Actual A/B update benchmark</text>
+<text x="28" y="69" font-size="14">128 tasks · 500 updates per repetition · 5 repetitions · seed 253</text>
+<line x1="138.00" y1="97" x2="138.00" y2="245" stroke="#dce2eb"/>
+<text x="138.00" y="267" font-size="12" text-anchor="middle">0</text>
+<line x1="251.75" y1="97" x2="251.75" y2="245" stroke="#dce2eb"/>
+<text x="251.75" y="267" font-size="12" text-anchor="middle">1,000</text>
+<line x1="365.50" y1="97" x2="365.50" y2="245" stroke="#dce2eb"/>
+<text x="365.50" y="267" font-size="12" text-anchor="middle">2,000</text>
+<line x1="479.25" y1="97" x2="479.25" y2="245" stroke="#dce2eb"/>
+<text x="479.25" y="267" font-size="12" text-anchor="middle">3,000</text>
+<line x1="593.00" y1="97" x2="593.00" y2="245" stroke="#dce2eb"/>
+<text x="593.00" y="267" font-size="12" text-anchor="middle">4,000</text>
+<text x="28" y="140" font-size="16">Structure A</text>
+<rect x="138" y="119" width="414.32" height="32" rx="3" fill="#2262a4"/>
+<path d="M534.78,135H569.85 M534.78,127v16 M569.85,127v16" stroke="#182337" stroke-width="2"/>
+<text x="619" y="140" font-size="15">3,642.35 ns</text>
+<text x="28" y="214" font-size="16">Structure B</text>
+<rect x="138" y="193" width="48.11" height="32" rx="3" fill="#257852"/>
+<path d="M182.16,209H190.05 M182.16,201v16 M190.05,201v16" stroke="#182337" stroke-width="2"/>
+<text x="619" y="214" font-size="15">422.91 ns</text>
+<text x="365" y="296" text-anchor="middle" font-size="14">Mean nanoseconds per update</text>
+<text x="28" y="326" font-size="13">Whiskers show ±1 sample standard deviation, clipped at zero.</text>
+</g></svg>

@@ -1,0 +1,1 @@
+COUNTERS v_visited=11 edge_scan=15 v_reordered=0 cp_v_updated=12 heap_ops=28

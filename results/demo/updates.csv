@@ -1,0 +1,11 @@
+backend,scope,counters_on,n,updates,repetition,seed,total_ns
+real_A,full_updates,1,128,500,0,253,1876241
+real_B,full_updates,1,128,500,0,253,231524
+real_A,full_updates,1,128,500,1,253,1902960
+real_B,full_updates,1,128,500,1,253,228057
+real_A,full_updates,1,128,500,2,253,1841470
+real_B,full_updates,1,128,500,2,253,197990
+real_A,full_updates,1,128,500,3,253,1767995
+real_B,full_updates,1,128,500,3,253,205945
+real_A,full_updates,1,128,500,4,253,1717203
+real_B,full_updates,1,128,500,4,253,193769

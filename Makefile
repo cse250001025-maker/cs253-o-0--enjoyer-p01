@@ -83,3 +83,10 @@ FORCE:
 real-bench: | bin $(BUILD_TMP)
 	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) bench/real_updates.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp $(B_ENGINE) $(LDFLAGS) $(LDLIBS) -o bin/real_updates
 .PHONY: real-bench
+
+# Verified presentation and full engineering checks.
+demo:
+	bash scripts/demo.sh
+verify:
+	bash scripts/verify.sh
+.PHONY: demo verify

@@ -1,3 +1,5 @@
+> Presentation: `make demo`; comprehensive checks: `make verify`. See [DEMO_GUIDE.md](DEMO_GUIDE.md). Commands refer to this cs253-o-0--enjoyer-p01 checkout.
+
 # Project 01: Build ordering and Critical Paths
 
 Team O(0) Enjoyers, CS253/MA253, 3

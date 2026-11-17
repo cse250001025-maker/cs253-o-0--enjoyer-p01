@@ -1,0 +1,5 @@
+make[1]: Entering directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01'
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic app/main.cpp app/protocol.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/run_ops
+cp bin/run_ops bin/app
+g++ -Iinclude  -std=c++17 -O2 -Wall -Wextra -Wpedantic bench/real_updates.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/real_updates
+make[1]: Leaving directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01'

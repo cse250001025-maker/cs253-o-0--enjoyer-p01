@@ -1,0 +1,42 @@
+{
+  "stage": "/tmp/cs253-relocation-jmaj3jnt",
+  "target": "/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01",
+  "files": {
+    "include/binary_heap.hpp": {
+      "original_sha256": null,
+      "mode": 420
+    },
+    "scripts/demo.sh": {
+      "original_sha256": null,
+      "mode": 493
+    },
+    "scripts/verify.sh": {
+      "original_sha256": null,
+      "mode": 493
+    },
+    "demo/operations.txt": {
+      "original_sha256": null,
+      "mode": 420
+    },
+    "demo/expected.txt": {
+      "original_sha256": null,
+      "mode": 420
+    },
+    "Makefile": {
+      "original_sha256": "d28e4f9c0764362777f75a7720f952142e6d2108439335d62b303669169ff2fd",
+      "mode": 420
+    },
+    "tests/protocol_smoke.py": {
+      "original_sha256": "a0d346e3e5c3e6305b6977e230c9c34f94989c6fc408559b99dde7daa71b3583",
+      "mode": 420
+    },
+    "DEMO_GUIDE.md": {
+      "original_sha256": null,
+      "mode": 420
+    },
+    "README.md": {
+      "original_sha256": "ba33ead4a57df4382f510147c760e2059635d137dbf947ec670c496268461c27",
+      "mode": 420
+    }
+  }
+}

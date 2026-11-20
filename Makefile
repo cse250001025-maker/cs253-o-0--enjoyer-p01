@@ -21,7 +21,7 @@ PROJECT_CPPFLAGS += -DHAVE_ORACLE
 BACKENDS += oracle/oracle.cpp
 endif
 HEADERS := $(wildcard include/*.hpp app/*.hpp src/structA/*.hpp src/structB/*.hpp oracle/*.hpp)
-all: app bench real-bench
+all: app bench real-bench adversary adversarial-bench
 app: bin/run_ops bin/app
 bin $(BUILD_TMP):
 	mkdir -p $@
@@ -95,3 +95,22 @@ verify:
 c2:
 	python3 scripts/check_c2.py
 .PHONY: c2
+
+adversary: bin/adversary bin/chain_satellite bin/diamond_graph
+bin/adversary: adversary/generate.cpp adversary/workloads.hpp $(HEADERS) | bin $(BUILD_TMP)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+bin/chain_satellite: adversary/chain_satellite.cpp | bin $(BUILD_TMP)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+bin/diamond_graph: adversary/diamond_graph.cpp | bin $(BUILD_TMP)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+adversarial-bench: bin/adversarial_bench
+bin/adversarial_bench: bench/adversarial.cpp adversary/workloads.hpp $(BACKENDS) $(HEADERS) | bin $(BUILD_TMP)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) $< $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
+adversary-test: app adversary
+	python3 tests/adversary_test.py
+test: adversary-test
+c3:
+	bash scripts/run_all.sh c3
+figures:
+	python3 scripts/plot_c3.py
+.PHONY: adversary adversarial-bench adversary-test c3 figures

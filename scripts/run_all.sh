@@ -5,7 +5,9 @@ mode=${1:-quick}
 case "$mode" in
  quick) ops=1000 ;;
  full) ops=100000 ;;
- *) echo "usage: scripts/run_all.sh [quick|full]" >&2; exit 2 ;;
+ c3) exec python3 scripts/run_c3.py ;;
+ figures) exec python3 scripts/plot_c3.py ;;
+ *) echo "usage: scripts/run_all.sh [quick|full|c3|figures]" >&2; exit 2 ;;
 esac
 out="results/smoke/$mode"
 mkdir -p "$out"

@@ -1,5 +1,14 @@
 # Build ordering and critical paths
 
+## C3 predictions before measurement
+
+The new C3 experiment plan and finalized cost model are in
+[docs/checkpoints/c3_predictions.md](docs/checkpoints/c3_predictions.md).
+That file is committed before collecting the new `results/raw/` measurements.
+It predicts exact propagation counts and a search lower bound, and specifies
+sizes, repetitions, seeds and timing boundaries. The historical calibrated
+models below remain labelled as fits rather than prior predictions.
+
 > c2 checkpoint note: A/B/oracle acceptance is reproduced by `make c2`; see C2_STATUS.md. The original predicted-cost draft from tag c1 is preserved verbatim at [docs/checkpoints/c1_predicted_cost.md](docs/checkpoints/c1_predicted_cost.md). The historical calibration discussion below is separate from new c2 correctness evidence and is not relabeled as a prior prediction. Final report completeness remains later-checkpoint scope.
 
 Structure A uses Kahn with a minimum-ID heap for production edge updates and recomputes its critical-path schedule. Structure B uses **Pearce–Kelly** for incremental topological ordering and propagates critical-path changes. Its static DFS initializer is also timed as an independent baseline.

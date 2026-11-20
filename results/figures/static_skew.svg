@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650">
+<rect width="1000" height="650" fill="white"/>
+<g font-family="sans-serif" fill="#172b40">
+<text x="35" y="38" font-size="22" font-weight="bold">Static ordering at fixed V=10000, E=40000</text>
+<text x="35" y="65" font-size="13">Five runs per point; whiskers: +/-1 sample standard deviation</text>
+<path d="M100.0,115V405" stroke="#e1e5eb"/>
+<text x="100.0" y="430" text-anchor="middle" font-size="13">0</text>
+<path d="M262.5,115V405" stroke="#e1e5eb"/>
+<text x="262.5" y="430" text-anchor="middle" font-size="13">0.5</text>
+<path d="M425.0,115V405" stroke="#e1e5eb"/>
+<text x="425.0" y="430" text-anchor="middle" font-size="13">1</text>
+<path d="M587.5,115V405" stroke="#e1e5eb"/>
+<text x="587.5" y="430" text-anchor="middle" font-size="13">1.5</text>
+<path d="M750.0,115V405" stroke="#e1e5eb"/>
+<text x="750.0" y="430" text-anchor="middle" font-size="13">2</text>
+<path d="M100,405.0H750" stroke="#e1e5eb"/>
+<text x="90" y="410.0" text-anchor="end" font-size="12">0</text>
+<path d="M100,347.0H750" stroke="#e1e5eb"/>
+<text x="90" y="352.0" text-anchor="end" font-size="12">0.168</text>
+<path d="M100,289.0H750" stroke="#e1e5eb"/>
+<text x="90" y="294.0" text-anchor="end" font-size="12">0.337</text>
+<path d="M100,231.0H750" stroke="#e1e5eb"/>
+<text x="90" y="236.0" text-anchor="end" font-size="12">0.505</text>
+<path d="M100,173.0H750" stroke="#e1e5eb"/>
+<text x="90" y="178.0" text-anchor="end" font-size="12">0.673</text>
+<path d="M100,115.0H750" stroke="#e1e5eb"/>
+<text x="90" y="120.0" text-anchor="end" font-size="12">0.842</text>
+<path d="M100,115V405H750" fill="none" stroke="#172b40"/>
+<text x="420" y="464" text-anchor="middle" font-size="16">Skew exponent alpha (dimensionless)</text>
+<text transform="translate(23 260) rotate(-90)" text-anchor="middle" font-size="15">Time per ordering (ms)</text>
+<polyline points="100.00,289.75 262.50,291.33 425.00,300.43 587.50,324.71 750.00,328.10" fill="none" stroke="#1764a0" stroke-width="2.5"/>
+<path d="M100.0,306.01648245627234V273.4793076143285 M96.0,306.01648245627234H104.0 M96.0,273.4793076143285H104.0" stroke="#1764a0"/>
+<circle cx="100.0" cy="289.7478950353004" r="3.5" fill="#1764a0"/>
+<path d="M262.5,300.06136570456937V282.6018294752068 M258.5,300.06136570456937H266.5 M258.5,282.6018294752068H266.5" stroke="#1764a0"/>
+<circle cx="262.5" cy="291.3315975898881" r="3.5" fill="#1764a0"/>
+<path d="M425.0,305.25853031735323V295.60673583659684 M421.0,305.25853031735323H429.0 M421.0,295.60673583659684H429.0" stroke="#1764a0"/>
+<circle cx="425.0" cy="300.43263307697504" r="3.5" fill="#1764a0"/>
+<path d="M587.5,330.68269787096654V318.73001469048666 M583.5,330.68269787096654H591.5 M583.5,318.73001469048666H591.5" stroke="#1764a0"/>
+<circle cx="587.5" cy="324.7063562807266" r="3.5" fill="#1764a0"/>
+<path d="M750.0,335.74949550306366V320.4495096392541 M746.0,335.74949550306366H754.0 M746.0,320.4495096392541H754.0" stroke="#1764a0"/>
+<circle cx="750.0" cy="328.0995025711589" r="3.5" fill="#1764a0"/>
+<path d="M775,132h27" stroke="#1764a0" stroke-width="3"/>
+<text x="810" y="136" font-size="12">A_kahn_queue</text>
+<polyline points="100.00,199.90 262.50,180.61 425.00,169.52 587.50,194.52 750.00,206.42" fill="none" stroke="#b74b12" stroke-width="2.5"/>
+<path d="M100.0,207.71133852106715V192.0910258907532 M96.0,207.71133852106715H104.0 M96.0,192.0910258907532H104.0" stroke="#b74b12"/>
+<circle cx="100.0" cy="199.90118220591017" r="3.5" fill="#b74b12"/>
+<path d="M262.5,194.3411935342138V166.8699028324649 M258.5,194.3411935342138H266.5 M258.5,166.8699028324649H266.5" stroke="#b74b12"/>
+<circle cx="262.5" cy="180.60554818333935" r="3.5" fill="#b74b12"/>
+<path d="M425.0,179.79921616427882V159.23728813559322 M421.0,179.79921616427882H429.0 M421.0,159.23728813559322H429.0" stroke="#b74b12"/>
+<circle cx="425.0" cy="169.518252149936" r="3.5" fill="#b74b12"/>
+<path d="M587.5,200.81112607326168V188.23104651377164 M583.5,200.81112607326168H591.5 M583.5,188.23104651377164H591.5" stroke="#b74b12"/>
+<circle cx="587.5" cy="194.52108629351667" r="3.5" fill="#b74b12"/>
+<path d="M750.0,220.65338643395685V192.19359338049898 M746.0,220.65338643395685H754.0 M746.0,192.19359338049898H754.0" stroke="#b74b12"/>
+<circle cx="750.0" cy="206.42348990722795" r="3.5" fill="#b74b12"/>
+<path d="M775,176h27" stroke="#b74b12" stroke-width="3"/>
+<text x="810" y="180" font-size="12">A_kahn_heap</text>
+<polyline points="100.00,250.45 262.50,249.48 425.00,278.83 587.50,295.37 750.00,317.51" fill="none" stroke="#217848" stroke-width="2.5"/>
+<path d="M100.0,262.7460503566508V238.16190275353395 M96.0,262.7460503566508H104.0 M96.0,238.16190275353395H104.0" stroke="#217848"/>
+<circle cx="100.0" cy="250.45397655509237" r="3.5" fill="#217848"/>
+<path d="M262.5,261.5853405598551V237.3812108284938 M258.5,261.5853405598551H266.5 M258.5,237.3812108284938H266.5" stroke="#217848"/>
+<circle cx="262.5" cy="249.48327569417444" r="3.5" fill="#217848"/>
+<path d="M425.0,283.1457481796523V274.5166800834778 M421.0,283.1457481796523H429.0 M421.0,274.5166800834778H429.0" stroke="#217848"/>
+<circle cx="425.0" cy="278.83121413156505" r="3.5" fill="#217848"/>
+<path d="M587.5,319.8095542487776V270.9403570688478 M583.5,319.8095542487776H591.5 M583.5,270.9403570688478H591.5" stroke="#217848"/>
+<circle cx="587.5" cy="295.37495565881267" r="3.5" fill="#217848"/>
+<path d="M750.0,321.05846801125176V313.9600055895381 M746.0,321.05846801125176H754.0 M746.0,313.9600055895381H754.0" stroke="#217848"/>
+<circle cx="750.0" cy="317.5092368003949" r="3.5" fill="#217848"/>
+<path d="M775,220h27" stroke="#217848" stroke-width="3"/>
+<text x="810" y="224" font-size="12">B_dfs</text>
+<text x="35" y="510" font-size="13">Generated by scripts/plot_c3.py from results/raw/skew.csv. Fixed V,E; counts predict equal scan work across skew,</text>
+<text x="35" y="529" font-size="13">but locality can change runtime.</text>
+</g></svg>

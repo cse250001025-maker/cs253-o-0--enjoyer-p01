@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-mode=${1:-quick}
+mode=${1:-c3}
 case "$mode" in
  quick) ops=1000 ;;
  full) ops=100000 ;;

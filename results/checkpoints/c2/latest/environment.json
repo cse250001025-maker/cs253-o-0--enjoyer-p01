@@ -1,9 +1,9 @@
 {
-  "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
-  "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
-  "make": "GNU Make 4.4.1\nBuilt for x86_64-pc-linux-gnu\nCopyright (C) 1988-2023 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
-  "python": "3.14.4",
-  "parent_commit": "bd44cb192740eb442320bced83f350dc91c18155",
-  "worktree_status": "M .gitignore\n D DEMO_GUIDE.md\n M INTERFACE.md\n M Makefile\n M README.md\n M REPORT.md\n M TOOLS.md\n D docs/derivations/D3.pdf\n?? C2_STATUS.md\n?? docs/checkpoints/\n?? docs/derivations/D3_250001025.pdf\n?? docs/slides/\n?? results/checkpoints/\n?? results/figures/\n?? results/raw/\n?? scripts/check_c2.py",
-  "note": "Working-copy source snapshot, not a tagged commit. Source hashes identify tested code. No external account/review checks."
+  "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "make": "GNU Make 4.3\nBuilt for x86_64-pc-linux-gnu\nCopyright (C) 1988-2020 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
+  "python": "3.12.3",
+  "parent_commit": "7739771a6253d46ac0005bbd7b4ed4b83907e3b9",
+  "worktree_status": "M README.md\n M REPORT.md\n M results/checkpoints/c2/latest/build.log\n M results/checkpoints/c2/latest/environment.json\n M results/checkpoints/c2/latest/source-sha256.json\n M results/checkpoints/c2/latest/status.json\n M results/checkpoints/c2/latest/tests.log\n M scripts/run_all.sh\n?? C2_STATUS.md\n?? C3_STATUS.md\n?? results/checkpoints/c3/\n?? results/figures/chain_propagate_cp.svg\n?? results/figures/chain_propagate_time.svg\n?? results/figures/chain_reorder_cp.svg\n?? results/figures/chain_reorder_search.svg\n?? results/figures/chain_reorder_time.svg\n?? results/figures/diamond_toggle_cp.svg\n?? results/figures/diamond_toggle_time.svg\n?? results/figures/prediction_checks.csv\n?? results/figures/random_complete.svg\n?? results/figures/random_ordering.svg\n?? results/figures/random_region.svg\n?? results/figures/static_skew.svg\n?? results/figures/summary.csv\n?? results/raw/adversarial.csv\n?? results/raw/incr.csv\n?? results/raw/skew.csv",
+  "note": "Source-only working-copy snapshot; hashes identify tested files. No GitHub review claim."
 }

@@ -1,4 +1,3 @@
-$ make test OPS=100000 SEED=20260928
 g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_storage.cpp   -o bin/check_shared
 bin/check_shared
 g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_heap_cp.cpp src/critical/critical_path.cpp   -o bin/shared_heap_cp
@@ -31,8 +30,10 @@ PASS seed=20260928 operations=100024 backends=oracle,A,B mode=insertions; B incr
 bin/difftest --ops 100000 --seed 20260928 --mixed
 PASS seed=20260928 operations=100024 backends=oracle,A,B mode=mixed; B incremental order engine checked
 make -C bench smoke
-make[1]: Entering directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+make[1]: Entering directory '/tmp/cs253-c2-1bc9zzzi/bench'
 bash ../tests/smoke_bench.sh
+make[2]: Entering directory '/tmp/cs253-c2-1bc9zzzi/bench'
+make[2]: Leaving directory '/tmp/cs253-c2-1bc9zzzi/bench'
 ok   --help (exit 0)
 ok   non-numeric --n (exit 2)
 ok   --n 0 (exit 2)
@@ -86,7 +87,7 @@ ok   timing/skew.csv agrees on every non-timing column
 ok   b/incr.csv agrees on every non-timing column
 ok   timing/incr.csv agrees on every non-timing column
 SMOKE TESTS PASSED
-make[1]: Leaving directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+make[1]: Leaving directory '/tmp/cs253-c2-1bc9zzzi/bench'
+python3 tests/adversary_test.py
+ADVERSARY TESTS PASSED: generated streams, oracle agreement, diamond counts and invalid arguments
 ALL ROOT TESTS PASSED
-
-EXIT_CODE=0

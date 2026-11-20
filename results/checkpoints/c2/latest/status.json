@@ -2,7 +2,7 @@
   "status": "passed",
   "seed": 20260928,
   "generated_updates_per_mode": 100000,
-  "seconds": 52.554,
+  "seconds": 45.932,
   "checks": [
     {
       "name": "build",
@@ -22,6 +22,5 @@
       ],
       "exit_code": 0
     }
-  ],
-  "note": "A/B/oracle and 100000 generated updates per differential mode passed. Commit/PR/tag/push not performed."
+  ]
 }

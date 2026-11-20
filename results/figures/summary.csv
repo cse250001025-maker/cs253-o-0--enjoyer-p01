@@ -1,0 +1,52 @@
+family,metric,size,backend,runs,mean,sample_stdev
+chain_reorder,time,64,A,5,2.48159375,0.24415342541443388
+chain_reorder,time,256,A,5,11.053859375,0.13671791537133607
+chain_reorder,time,1024,A,5,51.19705703125,0.4246582364572529
+chain_reorder,time,64,B,5,1.071103125,0.025068050936089447
+chain_reorder,time,256,B,5,5.77763671875,0.02291647880708395
+chain_reorder,time,1024,B,5,28.2117650390625,0.6173415585959467
+chain_reorder,cp,64,A,5,128.0,0.0
+chain_reorder,cp,256,A,5,512.0,0.0
+chain_reorder,cp,1024,A,5,2048.0,0.0
+chain_reorder,cp,64,B,5,1.0,0.0
+chain_reorder,cp,256,B,5,1.0,0.0
+chain_reorder,cp,1024,B,5,1.0,0.0
+chain_propagate,time,64,A,5,2.079384375,0.0424318352717773
+chain_propagate,time,256,A,5,8.594846875,0.1369869532644807
+chain_propagate,time,1024,A,5,36.6053462890625,0.5234826136822522
+chain_propagate,time,64,B,5,0.794359375,0.06519644200264835
+chain_propagate,time,256,B,5,2.8810320312499997,0.43003098703025283
+chain_propagate,time,1024,B,5,10.833453125,0.6103300459519919
+chain_propagate,cp,64,A,5,128.0,0.0
+chain_propagate,cp,256,A,5,512.0,0.0
+chain_propagate,cp,1024,A,5,2048.0,0.0
+chain_propagate,cp,64,B,5,64.0,0.0
+chain_propagate,cp,256,B,5,256.0,0.0
+chain_propagate,cp,1024,B,5,1024.0,0.0
+diamond_toggle,time,64,A,5,1.4987375,0.009811245938972252
+diamond_toggle,time,256,A,5,5.99266875,0.04533043610533677
+diamond_toggle,time,1024,A,5,25.10393125,0.8118833655867114
+diamond_toggle,time,64,B,5,2.37784375,0.09746445666241618
+diamond_toggle,time,256,B,5,9.176025,0.12701173435577698
+diamond_toggle,time,1024,B,5,40.3535625,1.3715231170653048
+diamond_toggle,cp,64,A,5,193.0,0.0
+diamond_toggle,cp,256,A,5,769.0,0.0
+diamond_toggle,cp,1024,A,5,3073.0,0.0
+diamond_toggle,cp,64,B,5,193.0,0.0
+diamond_toggle,cp,256,B,5,769.0,0.0
+diamond_toggle,cp,1024,B,5,3073.0,0.0
+random,complete,128,A complete,5,3.4037140625,0.1373179100585629
+random,complete,512,A complete,5,13.283959375,0.46475008974366916
+random,complete,2048,A complete,5,59.293631250000004,3.3712638796212344
+random,complete,128,B complete,5,0.31584531250000003,0.06283842199683833
+random,complete,512,B complete,5,0.4638546875,0.1406314904752177
+random,complete,2048,B complete,5,1.01635,0.6298633189183179
+random,ordering,128,A ordering,5,1.7594703125,0.08380074335829214
+random,ordering,512,A ordering,5,6.9668453125,0.19722110182886562
+random,ordering,2048,A ordering,5,31.4068140625,2.176347319529815
+random,ordering,128,B ordering,5,0.1471421875,0.04619836724108534
+random,ordering,512,B ordering,5,0.312934375,0.0487050156158745
+random,ordering,2048,B ordering,5,0.6599921875,0.28593448710203995
+random,region,128,B search,5,1.2046875,0.2812717005517085
+random,region,512,B search,5,3.1015625,0.4839968281791731
+random,region,2048,B search,5,7.121875,2.8267304918292973

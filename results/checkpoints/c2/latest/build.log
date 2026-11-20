@@ -1,12 +1,13 @@
-$ make all
 mkdir -p bin
 mkdir -p bin/tmp
 g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic app/main.cpp app/protocol.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/run_ops
 cp bin/run_ops bin/app
 make -C bench all
-make[1]: Entering directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+make[1]: Entering directory '/tmp/cs253-c2-1bc9zzzi/bench'
 g++  -std=c++17 -O2 -Wall -Wextra bench_main.cpp ../src/structA/struct_a.cpp ../src/structB/build_graph.cpp ../src/structB/graph_state.cpp ../src/structB/dfs.cpp ../src/structB/pearce_kelly.cpp   -o ../bin/bench
-make[1]: Leaving directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+make[1]: Leaving directory '/tmp/cs253-c2-1bc9zzzi/bench'
 g++ -Iinclude  -std=c++17 -O2 -Wall -Wextra -Wpedantic bench/real_updates.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/real_updates
-
-EXIT_CODE=0
+g++  -std=c++17 -O2 -Wall -Wextra -Wpedantic adversary/generate.cpp -o bin/adversary
+g++  -std=c++17 -O2 -Wall -Wextra -Wpedantic adversary/chain_satellite.cpp -o bin/chain_satellite
+g++  -std=c++17 -O2 -Wall -Wextra -Wpedantic adversary/diamond_graph.cpp -o bin/diamond_graph
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic bench/adversarial.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/adversarial_bench

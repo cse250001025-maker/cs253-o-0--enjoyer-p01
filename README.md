@@ -15,13 +15,13 @@ Team O(0) Enjoyers — CS 253 / MA 253
 
 ## Summary
 
-This project models build targets as a directed graph with nonnegative durations. Structure A uses queue/min-heap Kahn ordering and full scheduling passes; Structure B uses iterative DFS initialization and Pearce–Kelly incremental ordering with finish-time propagation. An independent oracle and validators check statuses, topology, scheduling and rejected-operation preservation. At c2, correctness is the checkpoint result; performance measurements and final submission artifacts are separate requirements.
+This project models build targets as a directed graph with nonnegative durations. Structure A uses queue/min-heap Kahn ordering and full scheduling passes; Structure B uses iterative DFS initialization and Pearce–Kelly incremental ordering with finish-time propagation. An independent oracle and validators check statuses, topology, scheduling and rejected-operation preservation. Through C3, correctness is checked against the oracle and performance is measured on random DAGs and three adversarial families. The first measurements show B faster on sampled random insertions and A faster on full diamond propagation. Raw measurements and figures are reproducible with `make c3`; details are in REPORT.md.
 
 ## Requirements
 
 - C++17 compiler, Make, Bash and Python 3. No external graph/heap library is used in the implementations.
-- Current c2 verification environment is recorded in results/checkpoints/c2/latest/environment.json. The inspected machine has Linux x86_64, g++ 15.2.0, GNU Make 4.4.1 and Python 3.14.4.
-- Ubuntu 22.04/g++ 11 compatibility is not claimed as tested. Core correctness tests and the real-update SVG summarizer require no third-party Python packages. Optional calibration uses NumPy/SciPy; PNG plots use matplotlib.
+- Current checkpoint verification environment is recorded in results/checkpoints/c2/latest/environment.json. Exact local compiler, OS, CPU/cache information and Python versions for C3 are recorded in results/checkpoints/c3/latest/environment.json.
+- Ubuntu 22.04/g++ 11 compatibility is not claimed as tested. Core correctness tests and the real-update SVG summarizer require no third-party Python packages. The C3 pipeline and SVG figures use only the Python standard library. Historical optional calibration uses NumPy/SciPy; the older PNG plotter uses matplotlib.
 
 ## Build
 
@@ -29,7 +29,7 @@ This project models build targets as a directed graph with nonnegative durations
 make
 ```
 
-Builds bin/run_ops, bin/app and production benchmark executables. No existing bin/ files are needed. Compiler temporary files stay under bin/tmp.
+Builds bin/run_ops, bin/app, production benchmarks, and all adversarial generators. No existing bin/ files are needed. Compiler temporary files stay under bin/tmp.
 
 ## Quick start
 
@@ -78,7 +78,36 @@ The repository implements the provisional numeric protocol in INTERFACE.md. The 
 
 ## Benchmarks and figures
 
-`./scripts/run_all.sh quick` builds/tests and generates paired production-update smoke CSVs, summaries and an SVG under results/smoke/quick/. Runtime is machine-dependent and is recorded when measured; it is not a full c3/final experiment run. `make bench` builds production ordering/update experiments; `python3 bench/summarize.py results/final` summarizes retained data. Prior measurements and their machine provenance are discussed in REPORT.md; they are not new c2 measurements.
+```bash
+make c3                          # fresh-source C2 tests, C3 experiments, figures
+./scripts/run_all.sh              # defaults to the complete C3 pipeline
+./scripts/run_all.sh c3           # equivalent
+./scripts/run_all.sh figures      # regenerate figures from retained raw CSVs
+```
+
+C3 runs five repetitions/seeds (20260928–20260932), three adversarial families
+at k=64,256,1024, random insertions at V=128,512,2048, and static ordering at
+V=10000 with five skew exponents. Outputs: results/raw/*.csv,
+results/figures/*.svg plus summary/prediction checks, and machine/source/run
+provenance in results/checkpoints/c3/latest/. Setup and validation are outside
+measured intervals; production counters and clock overhead are included.
+This run took 54.342 seconds (recorded in that environment file). Allow several minutes
+for the source-only build/tests and experiments; host load affects runtime.
+
+```bash
+./bin/adversary chain_reorder 64 20260928 > /tmp/reorder.ops
+./bin/run_ops --structure B --check < /tmp/reorder.ops
+./bin/adversary chain_propagate 64 20260928 > /tmp/propagate.ops
+./bin/adversary diamond_toggle 64 20260928 > /tmp/diamond.ops
+make adversary-test
+```
+
+`bin/adversary` emits replayable numeric operations. Legacy `bin/chain_satellite k s`
+also emits operations; `bin/diamond_graph k` prints the diamond diagram and
+checks the exact topological-order count for small k. Adversarial arguments are
+validated and generators are deterministic. `./scripts/run_all.sh quick` retains
+the smaller paired mixed-update smoke workflow. Historical calibration commands
+are retained in REPORT.md.
 
 ## Repository map
 
@@ -91,12 +120,12 @@ The repository implements the provisional numeric protocol in INTERFACE.md. The 
 | app/ | Numeric protocol parser and executable entry point |
 | oracle/ | Independent reference graph and validation algorithms |
 | tests/ | Differential driver, unit/invariant checks, CLI and benchmark smoke tests |
-| adversary/ | Existing generators; c3 work, not a new c2 claim |
+| adversary/ | Replayable chain reorder/propagation and diamond duration workloads, plus legacy generators |
 | bench/ | Production experiment adapters, paired update runner and calibration/plot scripts |
 | scripts/ | Build, checkpoint verification, demo and measurement automation |
 | results/ | Raw data, figures and checkpoint evidence; never compiler binaries |
 | demo/ | Deterministic application example and expected replies |
-| docs/ | Existing derivations and preserved c1 prediction draft; final artifacts are later scope |
+| docs/ | Derivations, preserved c1 draft and preregistered C3 prediction plan; slides are final scope |
 | bin/ | Ignored build/temp output |
 
 ## Results at a glance
@@ -106,13 +135,17 @@ The repository implements the provisional numeric protocol in INTERFACE.md. The 
 | A, B and independent oracle | make all; source paths above |
 | Differential test at 10^5 updates | make c2; insertion and mixed modes, seed 20260928 |
 | Invariants and reset | Included in make test, with dedicated shared heap/CP checks |
-| c1 predicted model retained | docs/checkpoints/c1_predicted_cost.md, exported verbatim from tag c1 |
+| Prediction history | Original c1 draft plus C3 predictions committed at 8caf185 before collection |
+| Adversarial measurements and first figures | make c3; results/raw/, results/figures/ and C3_STATUS.md |
+| Random insertion, V=2048 | A 59.294 us/update; B 1.016 us/update (five-run means) |
+| Diamond toggles, k=1024 | A 25.104 us/update; B 40.354 us/update (five-run means) |
+| C3 counter predictions | 165/165 per-run checks supported; exact data in results/figures/prediction_checks.csv |
 
-See C2_STATUS.md for the acceptance result and REPORT.md for later analysis.
+See C2_STATUS.md and C3_STATUS.md for acceptance evidence and REPORT.md for measured numbers and figure captions.
 
 ## Known limitations
 
-Path sums must fit signed int64; cross-backend overflow behavior outside that domain is not specified. The current numeric CLI does not implement the full named Makefile-like application or expose ES/LS/slack/cycle-witness commands; those remain project-completion work beyond c2's listed algorithm/test gate. Large-graph performance is different from many updates on a small correctness graph. Shared CP routines are tested, but A/B also have their own scheduling paths; do not describe every backend as using one identical engine. No c2 remote tag, collaborator settings, PR approval or student attribution is established by local tests.
+Path sums must fit signed int64; cross-backend overflow behavior outside that domain is not specified. The current numeric CLI does not implement the full named Makefile-like application or expose ES/LS/slack/cycle-witness commands; those remain project-completion work beyond c2's listed algorithm/test gate. Large-graph performance is different from many updates on a small correctness graph. Shared CP routines are tested, but A/B also have their own scheduling paths; do not describe every backend as using one identical engine. Local tests do not establish remote collaborator settings, PR approval or verified student attribution. See C3_STATUS.md for the actual tag/publication state. REPORT.pdf and presentation slides belong to the final checkpoint and are outside this C3 submission.
 
 ## Tools and references
 

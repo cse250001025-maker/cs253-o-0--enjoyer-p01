@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "c2",
+      "command": [
+        "python3",
+        "scripts/check_c2.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "build",
+      "command": [
+        "make",
+        "all"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "adversarial",
+      "command": [
+        "bin/adversarial_bench"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "random",
+      "command": [
+        "bin/bench",
+        "--exp",
+        "incr",
+        "--sizes",
+        "128,512,2048",
+        "--inserts",
+        "128",
+        "--reps",
+        "5",
+        "--full-every",
+        "1",
+        "--seed",
+        "20260928",
+        "--out",
+        "results/raw"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "static",
+      "command": [
+        "bin/bench",
+        "--exp",
+        "skew",
+        "--n",
+        "10000",
+        "--reps",
+        "5",
+        "--seed",
+        "20260928",
+        "--out",
+        "results/raw"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "figures",
+      "command": [
+        "python3",
+        "scripts/plot_c3.py"
+      ],
+      "exit_code": 0
+    }
+  ]
+}

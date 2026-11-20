@@ -1,16 +1,15 @@
-# Tool assistance disclosure
+# Tools used
 
-Our team planned the whole project, including the module responsibilities,
-algorithm choices, shared interfaces, testing strategy and measurement plan.
-We used AI assistance through ChatGPT/Codex for implementation and debugging
-throughout the project.
+| Tool/version | Used by | Used for | Files affected | Verified/reviewed |
+| --- | --- | --- | --- | --- |
+| ChatGPT/Codex; model/version not independently recorded | Requests from Darshik in this conversation; other individual use not verified | Shared API/CLI repair, W2 archive integration, tests/build/demo and c2 preparation | include/, app/, tests/, Makefile, scripts/, documentation; earlier benchmark tooling | Automated evidence retained; individual human adoption/review must be confirmed by owners |
+| g++ 15.2.0, Make 4.4.1, Python 3.14.4, Bash | Local verification environment | Compile and execute tests, source snapshot and evidence | Generated bin/ and results/checkpoints/c2/ outputs | Actual commands/versions in c2 logs/environment |
+| Git | Existing repository history and local inspection | Preserve original c1 model, inspect branch/tag/history and working changes | No history rewrite, fabricated identity or automatic release | Remote collaborators, PR reviews and verified account emails not independently checked |
 
-AI assistance included:
+## Representative prompts
 
-- Drafting and revising implementations, shared interfaces and integration code.
-- Finding and fixing errors and compatibility issues.
-- Repairing build scripts, test targets, benchmark integration and automation.
+- 16–17 November 2026: “fix all the code that is broken in this section” (shared-interface/application/build ownership table).
+- 17 November 2026: integrate a friend's fixes_D2.zip while preserving the current repo; later correct the repository destination to cs253-o-0--enjoyer-p01.
+- 20 November 2026: “Now ready the whole submission for tag c2 whatever is required fill in and do all of the work”.
 
-The development tools used included Git, the C++17 compiler (`g++`), Make,
-Python and shell scripts. AI-generated suggestions and passing automated.
-Most of the ai generated code was reviewed before commiting.
+Prior team tools beyond this conversation must be added by the people who used them. This file does not certify that every AI suggestion was reviewed or that passing tests prove all inputs correct. Derivation ownership/authorship and historical assistance need human verification; no author names, approvals or backdated records are manufactured.

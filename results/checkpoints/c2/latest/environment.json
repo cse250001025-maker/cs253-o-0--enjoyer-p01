@@ -1,0 +1,9 @@
+{
+  "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+  "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "make": "GNU Make 4.4.1\nBuilt for x86_64-pc-linux-gnu\nCopyright (C) 1988-2023 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
+  "python": "3.14.4",
+  "parent_commit": "bd44cb192740eb442320bced83f350dc91c18155",
+  "worktree_status": "M .gitignore\n D DEMO_GUIDE.md\n M INTERFACE.md\n M Makefile\n M README.md\n M REPORT.md\n M TOOLS.md\n D docs/derivations/D3.pdf\n?? C2_STATUS.md\n?? docs/checkpoints/\n?? docs/derivations/D3_250001025.pdf\n?? docs/slides/\n?? results/checkpoints/\n?? results/figures/\n?? results/raw/\n?? scripts/check_c2.py",
+  "note": "Working-copy source snapshot, not a tagged commit. Source hashes identify tested code. No external account/review checks."
+}

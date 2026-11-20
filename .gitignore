@@ -5,3 +5,10 @@ bin/
 # Python caches from application acceptance checks
 __pycache__/
 *.pyc
+
+# Generated compiler/editor artifacts (retain raw data and checkpoint evidence).
+*.o
+*.d
+.DS_Store
+.idea/
+.vscode/

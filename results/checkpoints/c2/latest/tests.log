@@ -1,0 +1,92 @@
+$ make test OPS=100000 SEED=20260928
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_storage.cpp   -o bin/check_shared
+bin/check_shared
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/shared_heap_cp.cpp src/critical/critical_path.cpp   -o bin/shared_heap_cp
+bin/shared_heap_cp
+PASS shared heaps + critical-path engine
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic app/main.cpp app/protocol.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/run_ops
+cp bin/run_ops bin/app
+python3 tests/protocol_smoke.py bin/run_ops
+PASS CLI A/B/oracle
+PASS immediate interactive replies A/B/oracle
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_struct_b.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/test_struct_b
+bin/test_struct_b
+STRUCTURE B TESTS PASSED
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/test_oracle.cpp oracle/oracle.cpp app/protocol.cpp   -o bin/test_oracle
+bin/test_oracle
+ALL ORACLE TESTS PASSED!
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/regression.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/regression
+bin/regression
+PASS project regressions: oracle, B order engine, 100000-target DFS/cycle
+bin/regression --check-reset
+PASS reset contract oracle
+PASS reset contract A
+PASS reset contract B
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/verify_cp.cpp src/critical/critical_path.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp   -o bin/verify_cp
+bin/verify_cp
+PASS verification: heap H1-H3, tied pred, top-k distinct, rejected ops, differential
+g++ -Iinclude -Iapp -DHAVE_STRUCT_A -DHAVE_STRUCT_B -DHAVE_ORACLE  -std=c++17 -O2 -Wall -Wextra -Wpedantic -UNDEBUG tests/difftest.cpp src/structA/struct_a.cpp src/structB/build_graph.cpp src/structB/graph_state.cpp src/structB/dfs.cpp src/structB/pearce_kelly.cpp oracle/oracle.cpp   -o bin/difftest
+bin/difftest --ops 100000 --seed 20260928
+PASS seed=20260928 operations=100024 backends=oracle,A,B mode=insertions; B incremental order engine checked
+bin/difftest --ops 100000 --seed 20260928 --mixed
+PASS seed=20260928 operations=100024 backends=oracle,A,B mode=mixed; B incremental order engine checked
+make -C bench smoke
+make[1]: Entering directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+bash ../tests/smoke_bench.sh
+ok   --help (exit 0)
+ok   non-numeric --n (exit 2)
+ok   --n 0 (exit 2)
+ok   --n 12x (trailing junk) (exit 2)
+ok   --reps 0 (exit 2)
+ok   --inserts 0 (exit 2)
+ok   --full-every 0 (was SIGFPE) (exit 2)
+ok   --sizes with empty entry (exit 2)
+ok   --sizes with non-number (exit 2)
+ok   negative --seed (exit 2)
+ok   seed beyond 64 bits (exit 2)
+ok   unknown --exp (exit 2)
+ok   unknown option (exit 2)
+ok   option missing its value (exit 2)
+ok   --inserts beyond the edges left (exit 2)
+ok   unwritable --out directory (exit 1)
+ok   a/skew.csv: every row has 13 fields
+ok   a/skew.csv: 30 rows (expected 30)
+ok   a/skew.csv: production backend label
+ok   a/skew.csv: production counters enabled
+ok   a/skew.csv: seeds are base seed + rep (7, 8)
+ok   a/incr.csv: every row has 20 fields
+ok   a/incr.csv: 80 rows (expected 80)
+ok   a/incr.csv: production backend label
+ok   a/incr.csv: production counters enabled
+ok   a/incr.csv: seeds are base seed + rep (7, 8)
+ok   b/skew.csv: every row has 13 fields
+ok   b/skew.csv: 30 rows (expected 30)
+ok   b/skew.csv: production backend label
+ok   b/skew.csv: production counters enabled
+ok   b/skew.csv: seeds are base seed + rep (7, 8)
+ok   b/incr.csv: every row has 20 fields
+ok   b/incr.csv: 80 rows (expected 80)
+ok   b/incr.csv: production backend label
+ok   b/incr.csv: production counters enabled
+ok   b/incr.csv: seeds are base seed + rep (7, 8)
+ok   timing/skew.csv: every row has 13 fields
+ok   timing/skew.csv: 30 rows (expected 30)
+ok   timing/skew.csv: production backend label
+ok   timing/skew.csv: production counters enabled
+ok   timing/skew.csv: seeds are base seed + rep (7, 8)
+ok   timing/incr.csv: every row has 20 fields
+ok   timing/incr.csv: 80 rows (expected 80)
+ok   timing/incr.csv: production backend label
+ok   timing/incr.csv: production counters enabled
+ok   timing/incr.csv: seeds are base seed + rep (7, 8)
+ok   skew reports the expected operation counts for all three production kernels
+ok   complete updates include both measured phases and A follows --full-every
+ok   b/skew.csv agrees on every non-timing column
+ok   timing/skew.csv agrees on every non-timing column
+ok   b/incr.csv agrees on every non-timing column
+ok   timing/incr.csv agrees on every non-timing column
+SMOKE TESTS PASSED
+make[1]: Leaving directory '/home/darshik/Lab-Projects/cs253-o-0--enjoyer-p01/bin/c2-snapshots/source-pl0m9wvj/bench'
+ALL ROOT TESTS PASSED
+
+EXIT_CODE=0

@@ -90,3 +90,8 @@ demo:
 verify:
 	bash scripts/verify.sh
 .PHONY: demo verify
+
+# c2 checkpoint: source-only fresh-copy build and 100k differential acceptance.
+c2:
+	python3 scripts/check_c2.py
+.PHONY: c2

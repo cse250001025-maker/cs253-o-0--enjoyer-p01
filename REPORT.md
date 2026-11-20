@@ -1,8 +1,10 @@
 # Build ordering and critical paths
 
+> c2 checkpoint note: A/B/oracle acceptance is reproduced by `make c2`; see C2_STATUS.md. The original predicted-cost draft from tag c1 is preserved verbatim at [docs/checkpoints/c1_predicted_cost.md](docs/checkpoints/c1_predicted_cost.md). The historical calibration discussion below is separate from new c2 correctness evidence and is not relabeled as a prior prediction. Final report completeness remains later-checkpoint scope.
+
 Structure A uses Kahn with a minimum-ID heap for production edge updates and recomputes its critical-path schedule. Structure B uses **Pearce–Kelly** for incremental topological ordering and propagates critical-path changes. Its static DFS initializer is also timed as an independent baseline.
 
-[D5](docs/derivations/D5_250004008.pdf) contains the revised derivation and the original prediction history in its appendix. The original sources remain in Git history at commit `b405bd5` (12 November 2026). The revised predictions follow Task 4. The seed 20260932 holdout was excluded from the numerical fits.
+[Analyst derivation D6](docs/derivations/D6_250004008.pdf) contains the revised derivation and the original prediction history in its appendix. The original sources remain in Git history at commit `b405bd5` (12 November 2026). The revised predictions follow Task 4. The seed 20260932 holdout was excluded from the numerical fits.
 
 ## Cost models
 

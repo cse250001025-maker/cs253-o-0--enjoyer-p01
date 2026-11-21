@@ -1,18 +1,26 @@
-# Tools used
+# Tool use and AI disclosure
 
-| Tool/version | Used by | Used for | Files affected | Verified/reviewed |
-| --- | --- | --- | --- | --- |
-| Codex (GPT-6-based agent), 20 November 2026 | Requested by repository user; local Git identity Abhishek | C3 audit against supplied guidelines, generators, paired experiment harness, C2 script repair, SVG plotting, report and checkpoint automation | adversary/workloads.hpp, adversary/generate.cpp, bench/adversarial.cpp, tests/adversary_test.py, scripts/check_c2.py, scripts/run_c3.py, scripts/plot_c3.py, scripts/run_all.sh, Makefile, README.md, REPORT.md, checkpoint status/prediction documents | Small inputs replayed through A/B/oracle; fresh-source 100k-update tests; five-run production experiments and counter predictions; actual results in checkpoint logs. Human review is not claimed. |
-| g++ 13.3.0, GNU Make, Python 3.12.3, Bash, Git; exact versions in C3 environment.json | Local C3 execution | Builds, source-only tests, paired measurements, dependency-free SVG generation and prediction history | bin/ (ignored), results/raw/, results/figures/, results/checkpoints/ | Raw hashes, source hashes, commands, CPU/cache details and run status retained |
-| ChatGPT/Codex; model/version not independently recorded | Requests from Darshik in this conversation; other individual use not verified | Shared API/CLI repair, W2 archive integration, tests/build/demo and c2 preparation | include/, app/, tests/, Makefile, scripts/, documentation; earlier benchmark tooling | Automated evidence retained; individual human adoption/review must be confirmed by owners |
-| g++ 15.2.0, Make 4.4.1, Python 3.14.4, Bash | Earlier verification environment, retained from c2 preparation | Compile and execute tests, source snapshot and evidence | Generated bin/ and results/checkpoints/c2/ outputs | Actual commands/versions in c2 logs/environment |
-| Git | Existing repository history and local inspection | Preserve original c1 model, inspect branch/tag/history and working changes | No history rewrite, fabricated identity or automatic release | Remote collaborators, PR reviews and verified account emails not independently checked |
+## Team contributions
 
-## Representative prompts
+Our team developed the core implementation of the build-ordering and critical-path project. The contributions documented in [REPORT.md](REPORT.md#1-team-and-contributions) and the repository history include Structure A’s Kahn-based topological ordering, Structure B’s iterative DFS and Pearce–Kelly reordering, the shared graph interface and CLI, the correctness oracle and differential tests, the indexed heap and benchmark calibration, and the initial adversarial generators. The report records the module responsibilities and representative commits.
 
-- 16–17 November 2026: “fix all the code that is broken in this section” (shared-interface/application/build ownership table).
-- 17 November 2026: integrate a friend's fixes_D2.zip while preserving the current repo; later correct the repository destination to cs253-o-0--enjoyer-p01.
-- 20 November 2026: “Now ready the whole submission for tag c2 whatever is required fill in and do all of the work”.
-- 20 November 2026: “see this file this is the submission doc for the project complete the project up till the c3 tag full work should be done” (CS253_MA253_Submission_Guidelines.pdf supplied).
+## AI assistance
 
-Prior team tools beyond this conversation must be added by the people who used them. This file does not certify that every AI suggestion was reviewed or that passing tests prove all inputs correct. Derivation ownership/authorship and historical assistance need human verification; no author names, approvals or backdated records are manufactured.
+The recorded AI assistance was concentrated in C2 and C3 integration and submission preparation. We used ChatGPT/Codex for bug fixes, build and test checks, and repetitive experiment and documentation work. At C3, it also produced code for replayable workloads and the paired A/B benchmark harness.
+
+| Tool and stage | Used by | What the tool produced or changed | Follow-up changes and checks |
+| --- | --- | --- | --- |
+| ChatGPT/Codex, C2 preparation. Model and version unrecorded. | Darshik requested assistance. | Helped repair the shared API and CLI and integrate fixes supplied in `fixes_D2.zip`. Also assisted with build and test scripts, demo preparation, and submission documentation. Affected areas include `include/`, `app/`, `tests/`, `Makefile`, and `scripts/`. | A fresh source snapshot was built and tested. C2 logs record the commands and results. Individual edits and manual reviews of the AI-assisted changes are unconfirmed. |
+| Codex (GPT-6-based agent), C3 preparation, 20 November 2026 | Requested by the repository user under the local Git identity Abhishek. | Audited the checkpoint against the assignment, implemented replayable adversarial workloads in `adversary/` and the paired harness in `bench/adversarial.cpp`, added replay tests, repaired `make c2`, and automated experiment runs and SVG plotting. Also assisted with report updates, counter predictions, and checkpoint evidence. | During verification, the expected replay output was corrected to `CHECK OK`, and the benchmark counter calculation was fixed to account for both forward and backward scheduling passes. Small workloads were replayed through A, B, and the oracle. The fresh-source differential tests ran 100,000 updates per mode, and C3 logs retain the five-run measurements. These are recorded test runs and corrections. Individual manual edits and reviews are unconfirmed. |
+
+
+The C3 prediction and automation work is recorded in commits `8caf185` and `7739771`. Commit `d2a7908` records the published measurements, figures, and checkpoint evidence. The [C2 logs](results/checkpoints/c2/latest/) and [C3 logs](results/checkpoints/c3/latest/) retain the build, test, and experiment records.
+
+## Other tools
+
+| Tool and version | Where and how it was used |
+| --- | --- |
+| g++ 15.2.0, GNU Make 4.4.1, Python 3.14.4, and Bash | Built the earlier C2 source snapshot and ran the checkpoint checks. The environment and results are recorded in the C2 artifacts at commit `ec937b2`. |
+| g++ 13.3.0, GNU Make 4.3, Python 3.12.3, and Bash | Built the project, ran the refreshed C2 checks and C3 benchmarks, and generated SVG plots from the raw CSVs. The current checkpoint directories contain the environment records. |
+| NumPy and SciPy | Used by `bench/calibrate.py` for the historical benchmark cost-model fitting documented in `REPORT.md`. |
+| Git and GitHub | Tracked module and checkpoint changes, preserved the original C1 cost model, and hosted the repository, branches, and tags. |

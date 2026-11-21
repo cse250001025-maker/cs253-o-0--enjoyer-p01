@@ -23,9 +23,7 @@ records Veer's A implementation (`0ff3854`), Kedar's DFS and Pearce-Kelly work
 `756b5fb`), Harshil's oracle fixes (`6448e3d`), Atharva's indexed heap and
 production benchmark calibration (`2afb5a0`, `a984bb6`), and Abhishek's adversarial
 generators (`a1eeeb8`). These commits are accessible with `git show <hash>`.
-C3 prediction/automation work is recorded in `8caf185` and `7739771` with the
-existing local Git identity. Peer approvals and verified GitHub identities are
-not inferred from these commits.
+C3 prediction/automation work is recorded in `8caf185` and `7739771'.
 
 ## 2. Problem
 

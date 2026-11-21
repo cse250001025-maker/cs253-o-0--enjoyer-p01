@@ -95,17 +95,21 @@ This run took 54.342 seconds (recorded in that environment file). Allow several 
 for the source-only build/tests and experiments; host load affects runtime.
 
 ```bash
-./bin/adversary chain_reorder 64 20260928 > /tmp/reorder.ops
+./bin/adversary chain_reorder 8 > /tmp/reorder.ops
 ./bin/run_ops --structure B --check < /tmp/reorder.ops
-./bin/adversary chain_propagate 64 20260928 > /tmp/propagate.ops
-./bin/adversary diamond_toggle 64 20260928 > /tmp/diamond.ops
+./bin/adversary long_chain_cycle 8 > /tmp/cycle.ops
+./bin/adversary diamond 8 > /tmp/diamond.ops
 make adversary-test
 ```
 
-`bin/adversary` emits replayable numeric operations. Legacy `bin/chain_satellite k s`
+`bin/adversary FAMILY k` emits the three assignment targets: chain reordering,
+diamonds, and a cycle after a long chain. `bin/chain_satellite k s`
 also emits operations; `bin/diamond_graph k` prints the diamond diagram and
 checks the exact topological-order count for small k. Adversarial arguments are
-validated and generators are deterministic. `./scripts/run_all.sh quick` retains
+validated and generators are deterministic. See [adversary/README.md](adversary/README.md)
+for examples and D5 proof arguments. Historical C3 duration-update workloads are
+retained in `bench/c3_workloads.hpp` for the existing benchmark and figures.
+`./scripts/run_all.sh quick` retains
 the smaller paired mixed-update smoke workflow. Historical calibration commands
 are retained in REPORT.md.
 
@@ -120,7 +124,7 @@ are retained in REPORT.md.
 | app/ | Numeric protocol parser and executable entry point |
 | oracle/ | Independent reference graph and validation algorithms |
 | tests/ | Differential driver, unit/invariant checks, CLI and benchmark smoke tests |
-| adversary/ | Replayable chain reorder/propagation and diamond duration workloads, plus legacy generators |
+| adversary/ | Required chain reordering, diamond DAG and long-chain-cycle generators |
 | bench/ | Production experiment adapters, paired update runner and calibration/plot scripts |
 | scripts/ | Build, checkpoint verification, demo and measurement automation |
 | results/ | Raw data, figures and checkpoint evidence; never compiler binaries |

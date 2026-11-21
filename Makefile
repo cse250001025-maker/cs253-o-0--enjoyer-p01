@@ -99,15 +99,18 @@ c2:
 adversary: bin/adversary bin/chain_satellite bin/diamond_graph
 bin/adversary: adversary/generate.cpp adversary/workloads.hpp $(HEADERS) | bin $(BUILD_TMP)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
-bin/chain_satellite: adversary/chain_satellite.cpp | bin $(BUILD_TMP)
+bin/chain_satellite: adversary/chain_satellite.cpp adversary/workloads.hpp | bin $(BUILD_TMP)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 bin/diamond_graph: adversary/diamond_graph.cpp | bin $(BUILD_TMP)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 adversarial-bench: bin/adversarial_bench
-bin/adversarial_bench: bench/adversarial.cpp adversary/workloads.hpp $(BACKENDS) $(HEADERS) | bin $(BUILD_TMP)
+bin/adversarial_bench: bench/adversarial.cpp bench/c3_workloads.hpp $(BACKENDS) $(HEADERS) | bin $(BUILD_TMP)
 	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) $< $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
-adversary-test: app adversary
+bin/adversary_required_test: tests/adversary_required.cpp adversary/workloads.hpp $(BACKENDS) $(HEADERS) | bin $(BUILD_TMP)
+	$(CXX) $(PROJECT_CPPFLAGS) $(CPPFLAGS) $(CXXFLAGS) $< $(BACKENDS) $(LDFLAGS) $(LDLIBS) -o $@
+adversary-test: app adversary bin/adversary_required_test
 	python3 tests/adversary_test.py
+	bin/adversary_required_test
 test: adversary-test
 c3:
 	bash scripts/run_all.sh c3

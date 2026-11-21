@@ -1,5 +1,5 @@
 // Paired production updates with setup/checking outside the measured intervals.
-#include "../adversary/workloads.hpp"
+#include "c3_workloads.hpp"
 #include "../src/structA/struct_a.hpp"
 #include "../src/structB/structure_b_graph.hpp"
 #include <chrono>
@@ -16,7 +16,7 @@ int main() {
             for (int k : {64, 256, 1024})
                 for (int rep = 0; rep < 5; ++rep) {
                     unsigned seed = 20260928 + rep;
-                    auto w = adversary::generate(family, k, seed);
+                    auto w = c3_adversary::generate(family, k, seed);
                     bo::StructureA a(w.initial);
                     bo::StructureB b(w.initial);
                     a.reset(); b.reset();

@@ -25,7 +25,7 @@ records Veer's A implementation (`0ff3854`), Kedar's DFS and Pearce-Kelly work
 production benchmark calibration (`2afb5a0`, `a984bb6`), and Abhishek's adversarial
 generators (`a1eeeb8`). These commits are accessible with `git show <hash>`.
 C3 prediction/automation work is recorded in `8caf185` and `7739771'.
-
+“Since C3, changes have been limited to documentation, attribution, and derivation presentation; the implementation, tests, and recorded measurements remain unchanged.”
 ## 2. Problem
 
 A task has a nonnegative duration. A dependency u -> v means u must finish before

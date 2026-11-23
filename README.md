@@ -16,7 +16,7 @@ Team O(0) Enjoyers — CS 253 / MA 253
 ## Summary
 
 This project models build targets as a directed graph with nonnegative durations. Structure A uses queue/min-heap Kahn ordering and full scheduling passes; Structure B uses iterative DFS initialization and Pearce–Kelly incremental ordering with finish-time propagation. An independent oracle and validators check statuses, topology, scheduling and rejected-operation preservation. Through C3, correctness is checked against the oracle and performance is measured on random DAGs and three adversarial families. The first measurements show B faster on sampled random insertions and A faster on full diamond propagation. Raw measurements and figures are reproducible with `make c3`; details are in REPORT.md.
-
+“Since C3, changes have been limited to documentation, attribution, and derivation presentation; the implementation, tests, and recorded measurements remain unchanged.”
 ## Requirements
 
 - C++17 compiler, Make, Bash and Python 3. No external graph/heap library is used in the implementations.

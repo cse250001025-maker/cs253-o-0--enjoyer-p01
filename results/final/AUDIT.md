@@ -4,7 +4,7 @@ The eight rows below are the acceptance checks derived from the Task 5 request. 
 
 | # | Requirement | Result | Evidence |
 |---:|---|:---:|---|
-| 1 | Locate and update D5 and the analysis report | PASS | `docs/derivations/D5_250004008.tex` and `REPORT.md` contain the derivation and measured analysis. |
+| 1 | Locate and update D5 and the analysis report | PASS | `docs/derivations/D6_250004008.tex` and `REPORT.md` contain the derivation and measured analysis. |
 | 2 | Identify B as Pearce–Kelly and label static DFS separately | PASS | D5 and the report distinguish dynamic ordering from DFS initialization and the static timing baseline. |
 | 3 | Derive incremental critical-path propagation complexity | PASS | D5 accounts for processed tasks, scanned edges, propagation queue size, and changed finish values. |
 | 4 | Derive indexed-heap complexity | PASS | D5 explains direct indexing, inverse-map maintenance, bounded sifts, constant-time maximum lookup, and linear space. The controlled fit used the production heap. |

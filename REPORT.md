@@ -1,22 +1,22 @@
 # Project 01: Build ordering and critical paths
 
-C3 checkpoint report, Team O(0) Enjoyers, CS 253 / MA 253.
-This report documents the implementation and first C3 measurements. Final-only
+Team O(0) Enjoyers, CS 253 / MA 253.
+This report documents the implementation
 REPORT.pdf and presentation deliverables are outside this checkpoint.
 AI-assisted preparation is declared in [TOOLS.md](TOOLS.md).
 
 ## 1. Team and contributions
 
-| Name             | Roll no.  | GitHub                   | Role                                  | Module folder             | Derivation |
-| ---------------- | --------- | ------------------------ | ------------------------------------- | ------------------------- | ---------- |
-| Veer Manawat     | 250041041 | @mc250041041-prog        | Team lead; Structure A owner          | `src/structA/`            | D1         |
+| Name             | Roll no.  | GitHub                       | Role                                  | Module folder             | Derivation |
+| ---------------- | --------- | ---------------------------- | ------------------------------------- | ------------------------- | ---------- |
+| Veer Manawat     | 250041041 | @mc250041041-prog            | Team lead; Structure A owner          | `src/structA/`            | D1         |
 | Kedar Hadnurkar  | 250001038 | @KedarH-250001038, @Kedar154 | Structure B owner                     | `src/structB/`            | D2         |
-| Darshik Ladhe    | 250001025 | @cse250001025-maker      | Architect                             | `include/`, `app/`        | D3         |
-| Harshil Yadav    | 250001081 | @cse250001081-creator    | Oracle owner                          | `oracle/`, `tests/`       | D4         |
-| Atharva Kulkarni | 250004008 | @Atharva-250004008       | Analyst; critical-path and heap owner | `src/critical/`, `bench/` | D6         |
-| Abhishek Hadke   | 250001001 | @abhishekhadke-250001001 | Adversary; automation lead            | `adversary/`, `scripts/`  | D5         |
+| Darshik Ladhe    | 250001025 | @cse250001025-maker, @Darshik924  | Architect                             | `include/`, `app/`        | D3         |
+| Harshil Yadav    | 250001081 | @cse250001081-creator        | Oracle owner                          | `oracle/`, `tests/`       | D4         |
+| Atharva Kulkarni | 250004008 | @Atharva-250004008           | Analyst; critical-path and heap owner | `src/critical/`, `bench/` | D6         |
+| Abhishek Hadke   | 250001001 | @abhishekhadke-250001001     | Adversary; automation lead            | `adversary/`, `scripts/`  | D5         |
 
-(Kedar has 2 ids due to some gh auth login errors)
+(Note: Darshik and Kedar have contributed via 2 github ids due to an error in gh auth login)
 
 The roles describe module responsibility, not sole authorship. Existing history
 records Veer's A implementation (`0ff3854`), Kedar's DFS and Pearce-Kelly work
@@ -317,21 +317,12 @@ The tabulated per-run checks are in `results/figures/prediction_checks.csv`.
 ## 12. Limitations and remaining final-checkpoint work
 
 This C3 checkpoint does not implement a named Makefile-like parser or extend the
-common CLI to ES/LS/slack/cycle-witness commands. The instructor's project
-specification/evaluator format was not supplied, so compatibility with an
-unknown hidden format cannot be certified. Durations/path sums must fit int64.
+common CLI to ES/LS/slack/cycle-witness commands. The specification/evaluator format was not supplied, so compatibility with an unknown hidden format cannot be certified. Durations/path sums must fit int64.
 Current C3 sizes are first measurements, not million-vertex capacity evidence.
 C3 does not freshly rerun historical fitted models; their numeric constants
 are tied to their original measurement machine. No universal runtime ranking or
 batch crossover is established by the new data. Future work should vary graph
-density/size and measure cache behavior or controlled CPU frequency.
-
-The repository contains existing derivation PDFs but this work does not certify
-individual authorship or fidelity to the unavailable project-specific derivation
-statements. REPORT.pdf, presentation slides, final-scale acceptance, an official
-evaluator-format check, and human peer review belong to the final submission.
-Repository privacy, instructor access and peer approvals require actual GitHub
-account evidence; local test success is not evidence of those actions.
+density/size and measure cache behavior and controlled CPU frequency.
 
 ## 13. References
 

@@ -10,12 +10,13 @@ AI-assisted preparation is declared in [TOOLS.md](TOOLS.md).
 | Name             | Roll no.  | GitHub                   | Role                                  | Module folder             | Derivation |
 | ---------------- | --------- | ------------------------ | ------------------------------------- | ------------------------- | ---------- |
 | Veer Manawat     | 250041041 | @mc250041041-prog        | Team lead; Structure A owner          | `src/structA/`            | D1         |
-| Kedar Hadnurkar  | 250001038 | @KedarH-250001038        | Structure B owner                     | `src/structB/`            | D2         |
+| Kedar Hadnurkar  | 250001038 | @KedarH-250001038, @Kedar154 | Structure B owner                     | `src/structB/`            | D2         |
 | Darshik Ladhe    | 250001025 | @cse250001025-maker      | Architect                             | `include/`, `app/`        | D3         |
 | Harshil Yadav    | 250001081 | @cse250001081-creator    | Oracle owner                          | `oracle/`, `tests/`       | D4         |
 | Atharva Kulkarni | 250004008 | @Atharva-250004008       | Analyst; critical-path and heap owner | `src/critical/`, `bench/` | D6         |
 | Abhishek Hadke   | 250001001 | @abhishekhadke-250001001 | Adversary; automation lead            | `adversary/`, `scripts/`  | D5         |
 
+(Kedar has 2 ids due to some gh auth login errors)
 
 The roles describe module responsibility, not sole authorship. Existing history
 records Veer's A implementation (`0ff3854`), Kedar's DFS and Pearce-Kelly work
